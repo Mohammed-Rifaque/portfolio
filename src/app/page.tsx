@@ -3,6 +3,7 @@ import { getContent } from "@/lib/content";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { RevealObserver } from "@/components/RevealObserver";
 import { Logo } from "@/components/Logo";
+import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, ResumeIcon, WorkIcon } from "@/components/icons";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
@@ -58,8 +59,9 @@ export default async function Home() {
                 href={profile.resumeUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
+                <ResumeIcon />
                 Resume
               </a>
             )}
@@ -84,14 +86,17 @@ export default async function Home() {
             <div style={{ "--d": "320ms" } as React.CSSProperties} className="hero-in mt-8 flex flex-wrap gap-3">
               <a
                 href="#work"
-                className="rounded-full bg-text px-5 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
+                className="group inline-flex items-center gap-2 rounded-full bg-text px-5 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
+                <WorkIcon />
                 View work
+                <ArrowIcon />
               </a>
               <a
                 href={`mailto:${profile.email}`}
-                className="rounded-full border border-line px-5 py-2.5 text-sm font-medium transition hover:border-accent hover:text-accent"
+                className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium transition hover:border-accent hover:text-accent"
               >
+                <MailIcon />
                 Get in touch
               </a>
             </div>
@@ -232,8 +237,9 @@ export default async function Home() {
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a
               href={`mailto:${profile.email}`}
-              className="rounded-full bg-accent px-6 py-3 font-medium text-bg transition hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-bg transition hover:opacity-90"
             >
+              <MailIcon />
               {profile.email}
             </a>
             {profile.linkedin && (
@@ -241,8 +247,9 @@ export default async function Home() {
                 href={profile.linkedin}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full border border-line px-6 py-3 font-medium transition hover:border-accent hover:text-accent"
+                className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 font-medium transition hover:border-accent hover:text-accent"
               >
+                <LinkedInIcon />
                 LinkedIn
               </a>
             )}
@@ -251,8 +258,9 @@ export default async function Home() {
                 href={profile.github}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full border border-line px-6 py-3 font-medium transition hover:border-accent hover:text-accent"
+                className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 font-medium transition hover:border-accent hover:text-accent"
               >
+                <GitHubIcon />
                 GitHub
               </a>
             )}
