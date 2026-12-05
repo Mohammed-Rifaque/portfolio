@@ -11,7 +11,7 @@ type UserRow = { email: string; name: string | null; image: string | null; role:
 
 export default async function UsersPage() {
   const me = await requireUser("users:manage");
-  const sql = requireDb();
+  const sql = await requireDb();
   const rows = (await sql`SELECT email, name, image, role, invited_by, last_login FROM users ORDER BY
       CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, email`) as UserRow[];
   const owners = rows.filter((r) => r.role === "owner").length;

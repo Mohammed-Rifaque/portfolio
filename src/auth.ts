@@ -15,7 +15,7 @@ const owner = () => (process.env.OWNER_EMAIL || "").toLowerCase();
 async function roleFor(email?: string | null): Promise<Role | null> {
   if (!email) return null;
   const e = email.toLowerCase();
-  const sql = db();
+  const sql = await db();
   if (sql) {
     const rows = await sql`SELECT role FROM users WHERE email = ${e}`;
     if (rows[0] && isRole(rows[0].role)) return rows[0].role;
@@ -37,7 +37,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         await audit(email, "login.denied");
         return false;
       }
-      const sql = db();
+      const sql = await db();
       if (sql) {
         await sql`
           INSERT INTO users (email, name, image, role, last_login)

@@ -52,7 +52,7 @@ function visitorId(req: NextRequest, ua: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const sql = db();
+  const sql = await db();
   const ua = req.headers.get("user-agent") || "";
   if (!sql || BOT.test(ua)) return new NextResponse(null, { status: 204 });
 

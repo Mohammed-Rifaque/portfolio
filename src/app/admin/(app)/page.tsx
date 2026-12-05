@@ -60,7 +60,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const range: RangeKey = isRange(sp.range) ? sp.range : "30d";
 
-  if (!db()) {
+  if (!(await db())) {
     return (
       <div className="rounded-2xl border border-line bg-surface p-8">
         <h1 className="font-display text-2xl font-semibold">Database not connected yet</h1>

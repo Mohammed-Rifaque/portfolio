@@ -15,7 +15,7 @@ type Row = { ts: string; actor: string; action: string; target: string | null; d
 
 export default async function ActivityPage() {
   await requireUser("activity:view");
-  const sql = requireDb();
+  const sql = await requireDb();
   const rows = (await sql`SELECT ts, actor, action, target, details FROM audit_log ORDER BY ts DESC LIMIT 200`) as Row[];
 
   return (

@@ -35,7 +35,7 @@ export type Overview = {
 
 /** Everything the overview page needs, in a handful of parallel queries. */
 export async function getOverview(range: RangeKey): Promise<Overview> {
-  const sql = requireDb();
+  const sql = await requireDb();
   const days = RANGES[range];
   const since = new Date(Date.now() - days * 864e5).toISOString();
   const prev = new Date(Date.now() - 2 * days * 864e5).toISOString();
