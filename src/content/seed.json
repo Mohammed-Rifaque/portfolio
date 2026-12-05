@@ -123,7 +123,7 @@
       "location": "Trivandrum, India",
       "period": "Feb 2025 – Present",
       "highlights": [
-        "Led frontend development of Education City's (Qatar Foundation) bilingual Next.js and Contentful website rebuild, around 1,300 Arabic and English pages.",
+        "Lead frontend development of Education City's (Qatar Foundation) bilingual website using Next.js, React and Contentful.",
         "Built Education City's CMS component library, search and filtering, authentication and payment flows, analytics and SEO, and its Azure DevOps CI/CD pipelines.",
         "Built the National Archives of Qatar AI assistant for web and kiosk: streaming chat, real-time voice over WebSocket, and a WebRTC talking avatar.",
         "Built accounts, personal collections, games and object comparison for the Qatar Museums Digital Collection in Nuxt 3, Vue 3 and Pinia.",
@@ -160,7 +160,7 @@
     {
       "title": "Education City Website",
       "client": "Qatar Foundation · Education City",
-      "summary": "A bilingual rebuild of educationcity.qa on Next.js 16 and Contentful: about 1,300 Arabic and English pages assembled from ~38 CMS module types, with search, bookings, memberships with Apple Pay and Google Pay, and a Redis-backed cache. I was the primary frontend developer, from the module library to the production pipeline.",
+      "summary": "A bilingual rebuild of educationcity.qa on Next.js 16 and Contentful: Arabic and English pages built from reusable CMS modules, with search, bookings, memberships with Apple Pay and Google Pay, and a Redis-backed cache. I was the primary frontend developer, from the module library to the production pipeline.",
       "tags": [
         "Next.js",
         "Contentful",
