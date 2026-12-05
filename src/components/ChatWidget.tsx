@@ -89,8 +89,9 @@ const forSpeech = (s: string) =>
     .replace(/\p{Extended_Pictographic}/gu, "")
     .trim();
 
-/** Contentful image API: square, face-centred thumbnail. */
-const avatarSrc = (url: string, size: number) => (url ? `${url}?w=${size}&h=${size}&fit=thumb&f=face&fm=webp` : "");
+/** Local avatar as-is; Contentful images get a square, face-centred thumbnail from its image API. */
+const avatarSrc = (url: string, size: number) =>
+  !url ? "" : url.startsWith("/") ? url : `${url}?w=${size}&h=${size}&fit=thumb&f=face&fm=webp`;
 
 /** Plain text → paragraphs, "- " bullets and clickable links (no HTML from the model is ever rendered). */
 function Rich({ text }: { text: string }) {

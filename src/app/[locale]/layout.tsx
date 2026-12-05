@@ -74,7 +74,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
         {children}
         <OfflineSupport locale={locale} />
         {/* The chat only appears once a Gemini key is configured. */}
-        {process.env.GEMINI_API_KEY && <ChatWidget locale={locale} name={profile.name} photoUrl={profile.photoUrl} />}
+        {process.env.GEMINI_API_KEY && <ChatWidget locale={locale} name={profile.name} photoUrl="/chat-avatar.webp" />}
       </body>
     </html>
   );
