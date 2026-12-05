@@ -115,6 +115,10 @@ export function ContactForm({
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // React clears e.currentTarget once we await, so read the honeypot now.
+    const website =
+      (e.currentTarget.elements.namedItem("website") as HTMLInputElement | null)
+        ?.value ?? "";
     if (busy) return;
     const { errors: found } = validateForm(form, values);
     setErrors(found);
@@ -135,12 +139,6 @@ export function ContactForm({
         token = await g
           .execute(SITE_KEY, { action: "contact" })
           .catch(() => "");
-      const website =
-        (
-          e.currentTarget.elements.namedItem(
-            "website",
-          ) as HTMLInputElement | null
-        )?.value ?? "";
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "content-type": "application/json" },
