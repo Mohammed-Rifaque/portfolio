@@ -1,12 +1,47 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- small Contentful avatar, already resized by the image API */
-import { Close, Microphone, MicrophoneFilled, Renew, Send, VolumeMute, VolumeUp } from "@carbon/icons-react";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+/* eslint-disable @next/next/no-img-element -- small local avatar */
+import {
+  Close,
+  Microphone,
+  MicrophoneFilled,
+  Renew,
+  Send,
+  StopFilledAlt,
+  VolumeMute,
+  VolumeUp,
+  WifiOff,
+} from "@carbon/icons-react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Locale } from "@/lib/i18n";
 import { track } from "@/lib/track";
 
-type Msg = { role: "user" | "assistant"; text: string };
+/**
+ * Rifaq.ai — the portfolio's AI chat (Gemini via /api/chat).
+ *
+ * Edge cases handled:
+ * - Offline / back online: banner, sending and mic disabled while offline, one-tap retry when back.
+ * - Connection drops or stalls mid-reply: keeps the partial answer, marks it, offers Retry.
+ * - Slow start: gives up after 30 s without a first word; 20 s silence between words.
+ * - Server answers: rate limit, Gemini busy, not configured, blocked by safety filters,
+ *   cut short (length), empty reply — each with its own message.
+ * - Stop button while answering; closing the panel, leaving the page or starting over cancels
+ *   the request (and the server stops Gemini too).
+ * - Conversation survives page navigation, language switch and reloads (sessionStorage, per tab).
+ * - Voice: no mic permission, no speech heard, no microphone, unsupported browsers; replies read
+ *   in short chunks (Chrome stops long utterances), stops when the tab is hidden.
+ */
+
+type Status = "ok" | "interrupted" | "cut" | "blocked" | "error";
+type Msg = { role: "user" | "assistant"; text: string; status?: Status };
+type ErrCode = "unavailable" | "rate_limited" | "busy" | "timeout" | "offline" | "network" | "blocked" | "empty" | "too_long" | "generic";
+
+const STORE = "rifaq-ai-chat-v1";
+const MAX_INPUT = 600;
+const MAX_STORED = 30;
+const FIRST_BYTE_MS = 30_000;
+const STALL_MS = 20_000;
+const END = "\u001E";
 
 const T = {
   en: {
@@ -16,21 +51,43 @@ const T = {
     hello: () => `Hi, I'm Rifaq.ai 👋 the AI version of me. Ask about my projects, skills or experience.`,
     placeholder: "Ask about my work…",
     send: "Send",
+    stop: "Stop answering",
     reset: "Start over",
     close: "Close chat",
     thinking: "Typing…",
+    retry: "Retry",
     note: "AI can make mistakes. For anything important, email me.",
+    offline: "You're offline. I'll be ready as soon as you reconnect.",
+    online: "Back online.",
+    interrupted: "The connection dropped, so this answer is incomplete.",
+    cut: "That answer was cut short. Ask me to continue.",
+    stopped: "Stopped.",
+    left: (n: number) => `${n} characters left`,
     errors: {
-      unavailable: "The chat isn't switched on yet. Please email me instead.",
-      rate_limited: "That's a lot of questions! Please wait a few minutes and try again.",
+      unavailable: "The chat isn't switched on right now. Please email me instead.",
+      rate_limited: "That's a lot of questions! Please wait a couple of minutes and try again.",
+      busy: "The AI is very busy right now. Please try again in a moment.",
+      timeout: "That took too long. Please try again.",
+      offline: "You're offline. Reconnect and tap Retry.",
+      network: "Couldn't reach the server. Check your connection and tap Retry.",
+      blocked: "I can't answer that one. Try asking about my work, skills or projects.",
+      empty: "I didn't get an answer that time. Please try again.",
+      too_long: "That message is too long. Please shorten it.",
       generic: "Something went wrong. Please try again.",
-    },
+    } satisfies Record<ErrCode, string>,
     suggestions: ["What projects have you built?", "What's your tech stack?", "Tell me about your experience", "How can I contact you?"],
     mic: "Ask by voice",
     listening: "Listening… tap to stop",
     voiceOn: "Read replies aloud",
     voiceOff: "Stop reading replies aloud",
-    micDenied: "Microphone access was blocked. You can type instead.",
+    speaking: "Speaking…",
+    mic_errors: {
+      denied: "Microphone access was blocked. You can type instead.",
+      "no-speech": "I didn't hear anything. Tap the mic and try again.",
+      "audio-capture": "No microphone was found. You can type instead.",
+      network: "Voice input needs an internet connection.",
+      generic: "Voice input stopped. You can type instead.",
+    },
   },
   ar: {
     open: "تحدّث مع Rifaq.ai، مساعدي الذكي",
@@ -39,25 +96,47 @@ const T = {
     hello: () => `مرحبًا، أنا Rifaq.ai 👋 نسختي بالذكاء الاصطناعي. اسألني عن مشاريعي أو مهاراتي أو خبراتي.`,
     placeholder: "اسأل عن أعمالي…",
     send: "إرسال",
+    stop: "إيقاف الإجابة",
     reset: "محادثة جديدة",
     close: "إغلاق المحادثة",
     thinking: "يكتب…",
+    retry: "إعادة المحاولة",
     note: "قد يخطئ الذكاء الاصطناعي. للأمور المهمة راسلني عبر البريد.",
+    offline: "أنت غير متصل بالإنترنت. سأكون جاهزًا فور عودة الاتصال.",
+    online: "عاد الاتصال.",
+    interrupted: "انقطع الاتصال، لذا هذه الإجابة غير مكتملة.",
+    cut: "توقفت الإجابة قبل اكتمالها. اطلب مني المتابعة.",
+    stopped: "تم الإيقاف.",
+    left: (n: number) => `تبقّى ${n} حرفًا`,
     errors: {
-      unavailable: "المحادثة غير مفعّلة بعد. يرجى مراسلتي عبر البريد.",
-      rate_limited: "أسئلة كثيرة! يرجى الانتظار بضع دقائق ثم المحاولة مجددًا.",
+      unavailable: "المحادثة غير متاحة حاليًا. يرجى مراسلتي عبر البريد.",
+      rate_limited: "أسئلة كثيرة! يرجى الانتظار دقيقتين ثم المحاولة مجددًا.",
+      busy: "الذكاء الاصطناعي مشغول جدًا الآن. حاول مرة أخرى بعد لحظات.",
+      timeout: "استغرق الأمر وقتًا طويلًا. حاول مرة أخرى.",
+      offline: "أنت غير متصل. أعد الاتصال ثم اضغط إعادة المحاولة.",
+      network: "تعذّر الوصول إلى الخادم. تحقّق من اتصالك ثم اضغط إعادة المحاولة.",
+      blocked: "لا أستطيع الإجابة عن ذلك. اسألني عن أعمالي أو مهاراتي أو مشاريعي.",
+      empty: "لم أحصل على إجابة هذه المرة. حاول مرة أخرى.",
+      too_long: "الرسالة طويلة جدًا. يرجى اختصارها.",
       generic: "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
-    },
+    } satisfies Record<ErrCode, string>,
     suggestions: ["ما المشاريع التي عملت عليها؟", "ما التقنيات التي تستخدمها؟", "حدّثني عن خبراتك", "كيف يمكنني التواصل معك؟"],
     mic: "اسأل بالصوت",
     listening: "أستمع… اضغط للإيقاف",
     voiceOn: "قراءة الردود بصوت عالٍ",
     voiceOff: "إيقاف قراءة الردود",
-    micDenied: "تم حظر الوصول إلى الميكروفون. يمكنك الكتابة بدلًا من ذلك.",
+    speaking: "يتحدث…",
+    mic_errors: {
+      denied: "تم حظر الوصول إلى الميكروفون. يمكنك الكتابة بدلًا من ذلك.",
+      "no-speech": "لم أسمع شيئًا. اضغط على الميكروفون وحاول مجددًا.",
+      "audio-capture": "لم يتم العثور على ميكروفون. يمكنك الكتابة بدلًا من ذلك.",
+      network: "الإدخال الصوتي يحتاج إلى اتصال بالإنترنت.",
+      generic: "توقف الإدخال الصوتي. يمكنك الكتابة بدلًا من ذلك.",
+    },
   },
 } as const;
 
-// ── Voice: the browser's free built-in speech recognition (STT) and speech synthesis (TTS) ──
+// ── Browser capabilities ──────────────────────────────────────────────────
 type Recognition = {
   lang: string;
   interimResults: boolean;
@@ -67,19 +146,56 @@ type Recognition = {
   onerror: ((e: { error: string }) => void) | null;
   start(): void;
   stop(): void;
+  abort(): void;
 };
 type RecognitionCtor = new () => Recognition;
 const getRecognition = () =>
   typeof window === "undefined"
     ? undefined
-    : ((window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor }).SpeechRecognition ??
+    : ((window as unknown as { SpeechRecognition?: RecognitionCtor }).SpeechRecognition ??
       (window as unknown as { webkitSpeechRecognition?: RecognitionCtor }).webkitSpeechRecognition);
 const noop = () => () => {};
 /** True only in the browser, when the feature exists (false during server render, so no hydration mismatch). */
 const useSupported = (check: () => boolean) => useSyncExternalStore(noop, check, () => false);
-const speechLang = (l: Locale) => (l === "ar" ? "ar-SA" : "en-US");
+const subscribeOnline = (cb: () => void) => {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+};
+const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+/** Mic language: Arabic page → Arabic; otherwise the visitor's own browser language (so any language works). */
+const listenLang = (l: Locale) =>
+  l === "ar" ? "ar-SA" : typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US";
 
-/** Text for speaking: no links, emails or bullet marks. */
+/** Best-guess language of a reply from its script, so read-aloud picks a matching voice. */
+const SCRIPTS: [RegExp, string][] = [
+  [/[\u0600-\u06FF]/, "ar"],
+  [/[\u0900-\u097F]/, "hi"],
+  [/[\u0D00-\u0D7F]/, "ml"],
+  [/[\u0B80-\u0BFF]/, "ta"],
+  [/[\u0C00-\u0C7F]/, "te"],
+  [/[\u0C80-\u0CFF]/, "kn"],
+  [/[\u0980-\u09FF]/, "bn"],
+  [/[\u3040-\u30FF]/, "ja"],
+  [/[\uAC00-\uD7AF]/, "ko"],
+  [/[\u4E00-\u9FFF]/, "zh"],
+  [/[\u0400-\u04FF]/, "ru"],
+  [/[\u0370-\u03FF]/, "el"],
+  [/[\u0E00-\u0E7F]/, "th"],
+  [/[\u0590-\u05FF]/, "he"],
+];
+function replyLang(text: string, l: Locale) {
+  const sample = text.replace(/https?:\/\/\S+/g, "").slice(0, 400);
+  for (const [re, code] of SCRIPTS) if ((sample.match(new RegExp(re, "g"))?.length ?? 0) > 8) return code;
+  // Latin script: the visitor's browser language if it's a Latin one they likely wrote in, else English.
+  const nav = (typeof navigator !== "undefined" && navigator.language) || "en";
+  return l === "en" && /^(fr|es|de|it|pt|nl|tr|id|ms|sw|pl|sv|da|no|fi|ro|cs)/i.test(nav) ? nav.slice(0, 2) : "en";
+}
+
+/** Text for speaking: no links, emails, bullets or emoji. */
 const forSpeech = (s: string) =>
   s
     .replace(/https?:\/\/\S+/g, "")
@@ -89,28 +205,65 @@ const forSpeech = (s: string) =>
     .replace(/\p{Extended_Pictographic}/gu, "")
     .trim();
 
-/** Local avatar as-is; Contentful images get a square, face-centred thumbnail from its image API. */
-const avatarSrc = (url: string, size: number) =>
-  !url ? "" : url.startsWith("/") ? url : `${url}?w=${size}&h=${size}&fit=thumb&f=face&fm=webp`;
+/** Chrome silently stops utterances longer than ~15 s, so speak sentence-sized chunks. */
+const speechChunks = (s: string) =>
+  forSpeech(s)
+    .split(/(?<=[.!?؟。\n])\s+/)
+    .flatMap((p) => (p.length > 220 ? p.match(/.{1,200}(\s|$)/g) ?? [p] : [p]))
+    .map((p) => p.trim())
+    .filter(Boolean);
 
-/** Plain text → paragraphs, "- " bullets and clickable links (no HTML from the model is ever rendered). */
+function loadStored(): Msg[] {
+  try {
+    const raw = sessionStorage.getItem(STORE);
+    const v = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v)
+      ? v
+          .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text)
+          .slice(-MAX_STORED)
+      : [];
+  } catch {
+    return [];
+  }
+}
+function saveStored(msgs: Msg[]) {
+  try {
+    if (msgs.length) sessionStorage.setItem(STORE, JSON.stringify(msgs.slice(-MAX_STORED)));
+    else sessionStorage.removeItem(STORE);
+  } catch {
+    /* private mode / storage full: the chat still works, it just won't be remembered */
+  }
+}
+
+// ── Rendering model text safely ──────────────────────────────────────────
+const URL_OR_EMAIL = /(https?:\/\/[^\s<>()"']+|[\w.+-]+@[\w-]+\.[\w.-]+)/g;
 function Rich({ text }: { text: string }) {
   const linkify = (line: string) =>
-    line.split(/(https?:\/\/[^\s)]+|[\w.+-]+@[\w-]+\.[\w.]+)/g).map((part, i) => {
+    line.split(URL_OR_EMAIL).map((part, i) => {
       if (/^https?:\/\//.test(part)) {
-        const internal = typeof location !== "undefined" && part.startsWith(location.origin);
+        const trail = part.match(/[.,;:!?]+$/)?.[0] ?? ""; // "…see https://x.com." → keep the dot out of the link
+        const url = trail ? part.slice(0, -trail.length) : part;
+        const internal = typeof location !== "undefined" && url.startsWith(location.origin);
         return (
-          <a key={i} href={part} className="break-all underline underline-offset-2" {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
-            {part.replace(/^https?:\/\/(www\.)?/, "")}
-          </a>
+          <Fragment key={i}>
+            <a href={url} className="break-all underline underline-offset-2" {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+              {url.replace(/^https?:\/\/(www\.)?/, "")}
+            </a>
+            {trail}
+          </Fragment>
         );
       }
-      if (/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(part))
+      if (/^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(part)) {
+        const email = part.replace(/[.]+$/, "");
         return (
-          <a key={i} href={`mailto:${part}`} className="underline underline-offset-2">
-            {part}
-          </a>
+          <Fragment key={i}>
+            <a href={`mailto:${email}`} className="underline underline-offset-2">
+              {email}
+            </a>
+            {part.slice(email.length)}
+          </Fragment>
         );
+      }
       return <Fragment key={i}>{part.replace(/\*\*(.+?)\*\*/g, "$1")}</Fragment>;
     });
   const blocks: React.ReactNode[] = [];
@@ -128,50 +281,333 @@ function Rich({ text }: { text: string }) {
   };
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    const m = line.match(/^[-*•]\s+(.*)$/);
+    const m = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
     if (m) bullets.push(m[1]);
     else {
       flush();
-      if (line) blocks.push(<p key={blocks.length}>{linkify(line)}</p>);
+      if (line) blocks.push(<p key={blocks.length}>{linkify(line.replace(/^#+\s*/, ""))}</p>);
     }
   }
   flush();
-  return <div className="space-y-2">{blocks}</div>;
+  return <div className="space-y-2 break-words">{blocks}</div>;
 }
 
-export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: string; photoUrl: string }) {
+/**
+ * Live microphone level (0–1) while listening, for the voice bars. Uses the Web Audio analyser on a
+ * separate mic stream; if that isn't allowed the bars fall back to a gentle CSS animation.
+ */
+function useMicLevel(active: boolean, target: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!active || !navigator.mediaDevices?.getUserMedia) return;
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    let raf = 0;
+    let cancelled = false;
+    navigator.mediaDevices
+      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      .then((s) => {
+        if (cancelled) return s.getTracks().forEach((tr) => tr.stop());
+        stream = s;
+        ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        ctx.createMediaStreamSource(s).connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        target.current?.setAttribute("data-live", "");
+        const tick = () => {
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += ((v - 128) / 128) ** 2;
+          const level = Math.min(1, Math.sqrt(sum / data.length) * 4);
+          target.current?.style.setProperty("--level", level.toFixed(3));
+          raf = requestAnimationFrame(tick);
+        };
+        tick();
+      })
+      .catch(() => {
+        /* no separate mic stream: CSS fallback animation keeps running */
+      });
+    const el = target.current;
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((tr) => tr.stop());
+      ctx?.close().catch(() => {});
+      el?.removeAttribute("data-live");
+      el?.style.removeProperty("--level");
+    };
+  }, [active, target]);
+}
+
+/** Five bars; with data-live they follow --level, otherwise they bounce on their own. */
+function VoiceBars({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={`voice-bars ${className}`}>
+      {[0.55, 0.85, 1, 0.75, 0.5].map((h, i) => (
+        <i key={i} style={{ "--h": h, animationDelay: `${i * 0.12}s` } as React.CSSProperties} />
+      ))}
+    </span>
+  );
+}
+
+class ChatError extends Error {
+  constructor(public code: ErrCode) {
+    super(code);
+  }
+}
+
+export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string; photoUrl: string }) {
   const t = T[locale];
-  const first = name.split(" ")[0] || name;
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const listRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const recRef = useRef<Recognition | null>(null);
+  const [error, setError] = useState<{ text: string; retry?: string } | null>(null);
+  const [notice, setNotice] = useState("");
   const [listening, setListening] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const levelRef = useRef<HTMLDivElement>(null);
+  useMicLevel(listening, levelRef);
+  const online = useOnline();
   const canListen = useSupported(() => Boolean(getRecognition()));
   const canSpeak = useSupported(() => "speechSynthesis" in window);
 
-  function speak(text: string) {
-    if (!canSpeak) return;
-    const clean = forSpeech(text);
-    if (!clean) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(clean);
-    u.lang = speechLang(locale);
-    const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(locale));
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
-  }
+  const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const abortRef = useRef<{ ctrl: AbortController; reason?: "stop" | "timeout" | "close" } | null>(null);
+  const recRef = useRef<Recognition | null>(null);
+  const wasOffline = useRef(false);
+
+  // Restore the conversation (sessionStorage is only readable after mount).
+  useEffect(() => {
+    const stored = loadStored();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from storage after hydration
+    if (stored.length) setMsgs(stored);
+    setHydrated(true);
+  }, []);
+  useEffect(() => {
+    // Don't persist an empty placeholder for an answer still streaming.
+    if (hydrated) saveStored(msgs.filter((m) => m.text));
+  }, [msgs, hydrated]);
+
+  // Offline → online notices.
+  useEffect(() => {
+    if (!online) {
+      wasOffline.current = true;
+      return;
+    }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    setNotice(t.online);
+    const id = setTimeout(() => setNotice(""), 3000);
+    return () => clearTimeout(id);
+  }, [online, t.online]);
+
+  // Cancel everything when the widget unmounts (page change to a different root layout).
+  useEffect(
+    () => () => {
+      abortRef.current?.ctrl.abort();
+      recRef.current?.abort();
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+    },
+    [],
+  );
+
+  // Stop talking when the tab is hidden.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.hidden && "speechSynthesis" in window) speechSynthesis.cancel();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    // Only auto-scroll if the reader is already near the bottom (don't yank them while reading back).
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [msgs, busy, error]);
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!canSpeak) return;
+      speechSynthesis.cancel();
+      const say = () => {
+        const lang = replyLang(text, locale);
+        const voices = speechSynthesis.getVoices();
+        const v =
+          voices.find((x) => x.lang.toLowerCase().startsWith(lang) && x.localService) ??
+          voices.find((x) => x.lang.toLowerCase().startsWith(lang));
+        const parts = speechChunks(text);
+        parts.forEach((part, i) => {
+          const u = new SpeechSynthesisUtterance(part);
+          u.lang = v?.lang ?? lang;
+          if (v) u.voice = v;
+          if (i === 0) u.onstart = () => setSpeaking(true);
+          if (i === parts.length - 1) u.onend = () => setSpeaking(false);
+          u.onerror = () => setSpeaking(false);
+          speechSynthesis.speak(u);
+        });
+      };
+      // Voices load asynchronously the first time.
+      if (speechSynthesis.getVoices().length) say();
+      else speechSynthesis.addEventListener("voiceschanged", say, { once: true });
+    },
+    [canSpeak, locale],
+  );
 
   function stopVoice() {
-    recRef.current?.stop();
+    recRef.current?.abort();
     if (canSpeak) speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+
+  function cancelRequest(reason: "stop" | "close") {
+    if (abortRef.current) {
+      abortRef.current.reason = reason;
+      abortRef.current.ctrl.abort();
+    }
+  }
+
+  async function ask(question: string, base: Msg[] = msgs) {
+    const q = question.trim().slice(0, MAX_INPUT);
+    if (!q || busy) return;
+    if (!navigator.onLine) {
+      setError({ text: t.errors.offline, retry: q });
+      return;
+    }
+    setError(null);
+    setInput("");
+    const history: Msg[] = [...base.filter((m) => m.text), { role: "user", text: q }];
+    setMsgs([...history, { role: "assistant", text: "" }]);
+    setBusy(true);
+    track("chat_message", { turn: history.filter((m) => m.role === "user").length });
+
+    const ctrl = new AbortController();
+    const job: { ctrl: AbortController; reason?: "stop" | "timeout" | "close" } = { ctrl };
+    abortRef.current = job;
+    let timer = setTimeout(() => {
+      job.reason = "timeout";
+      ctrl.abort();
+    }, FIRST_BYTE_MS);
+    const bump = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        job.reason = "timeout";
+        ctrl.abort();
+      }, STALL_MS);
+    };
+
+    let text = "";
+    const show = (status?: Status) => setMsgs([...history, { role: "assistant", text, status }]);
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // Only what the model needs: role + text of the last turns.
+        body: JSON.stringify({ messages: history.slice(-12).map(({ role, text }) => ({ role, text })), locale }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok || !res.body) {
+        const code = (await res.json().catch(() => ({})))?.error as string | undefined;
+        throw new ChatError(code && code in t.errors ? (code as ErrCode) : res.status >= 500 ? "busy" : "generic");
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let raw = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bump();
+        raw += dec.decode(value, { stream: true });
+        text = raw.split(END)[0];
+        show();
+      }
+      raw += dec.decode();
+      const [body, trailer] = raw.split(END);
+      text = body.trim();
+      let status = "ok";
+      try {
+        status = trailer ? JSON.parse(trailer).status : "interrupted"; // no trailer = stream ended early
+      } catch {
+        status = "interrupted";
+      }
+      if (status === "blocked" && !text) throw new ChatError("blocked");
+      if (status === "empty" || !text) throw new ChatError("empty");
+      const final: Status = status === "cut" ? "cut" : status === "blocked" ? "blocked" : status === "interrupted" ? "interrupted" : "ok";
+      show(final);
+      if (final === "interrupted") setError({ text: t.interrupted, retry: q });
+      if (voice && final !== "interrupted") speak(text);
+    } catch (e) {
+      const reason = job.reason;
+      const code: ErrCode =
+        e instanceof ChatError
+          ? e.code
+          : reason === "timeout"
+            ? "timeout"
+            : !navigator.onLine
+              ? "offline"
+              : (e as Error)?.name === "AbortError"
+                ? "generic"
+                : "network";
+      if (reason === "close") {
+        // Panel closed mid-answer: keep what arrived, quietly.
+        setMsgs(text ? [...history, { role: "assistant", text, status: "interrupted" }] : history.slice(0, -1));
+        if (!text) setInput(q);
+      } else if (reason === "stop") {
+        setMsgs(text ? [...history, { role: "assistant", text, status: "interrupted" }] : history);
+        if (!text) setNotice(t.stopped);
+      } else if (text) {
+        // Got part of an answer before things went wrong: keep it and offer a retry.
+        setMsgs([...history, { role: "assistant", text, status: "interrupted" }]);
+        setError({ text: t.errors[code], retry: q });
+      } else {
+        setMsgs(history.slice(0, -1)); // drop the question so Retry re-asks it cleanly
+        setError({ text: t.errors[code], retry: code === "too_long" || code === "blocked" ? undefined : q });
+        if (code === "too_long" || code === "blocked") setInput(q);
+      }
+    } finally {
+      clearTimeout(timer);
+      if (abortRef.current === job) abortRef.current = null;
+      setBusy(false);
+    }
+  }
+
+  function retry(q: string) {
+    // Remove a half answer to this question before asking again.
+    const last = msgs.at(-1);
+    const prev = msgs.at(-2);
+    const base = last?.role === "assistant" && last.status === "interrupted" && prev?.text === q ? msgs.slice(0, -2) : msgs;
+    ask(q, base);
+  }
+
+  function reset() {
+    cancelRequest("stop");
+    stopVoice();
+    setMsgs([]);
+    setError(null);
+    setNotice("");
+    setInput("");
+    inputRef.current?.focus();
+  }
+
+  function close() {
+    cancelRequest("close");
+    stopVoice();
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  function toggle() {
+    if (open) close();
+    else {
+      track("chat_open", { page: location.pathname });
+      setOpen(true);
+    }
   }
 
   function toggleListen() {
@@ -180,13 +616,20 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
       return;
     }
     const Ctor = getRecognition();
-    if (!Ctor) return;
+    if (!Ctor || busy) return;
     if (canSpeak) speechSynthesis.cancel();
-    const rec = new Ctor();
-    rec.lang = speechLang(locale);
+    let rec: Recognition;
+    try {
+      rec = new Ctor();
+    } catch {
+      setError({ text: t.mic_errors.generic });
+      return;
+    }
+    rec.lang = listenLang(locale);
     rec.interimResults = true;
     rec.continuous = false;
     let finalText = "";
+    let failed = false;
     rec.onresult = (e) => {
       let interim = "";
       finalText = "";
@@ -195,35 +638,46 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
         if (r.isFinal) finalText += r[0].transcript;
         else interim += r[0].transcript;
       }
-      setInput((finalText + interim).trim());
+      setInput((finalText + interim).trim().slice(0, MAX_INPUT));
     };
     rec.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setError(t.micDenied);
+      if (e.error === "aborted") return;
+      failed = true;
+      const key =
+        e.error === "not-allowed" || e.error === "service-not-allowed"
+          ? "denied"
+          : e.error === "no-speech" || e.error === "audio-capture" || e.error === "network"
+            ? e.error
+            : "generic";
+      setError({ text: t.mic_errors[key] });
     };
     rec.onend = () => {
       setListening(false);
       recRef.current = null;
-      if (finalText.trim()) {
+      if (!failed && finalText.trim()) {
         track("chat_voice", { kind: "stt" });
         ask(finalText);
       }
     };
     recRef.current = rec;
-    setError("");
-    setListening(true);
-    rec.start();
+    setError(null);
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      recRef.current = null;
+      setError({ text: t.mic_errors.generic });
+    }
   }
 
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [msgs, busy]);
-
+  // Keyboard: Esc closes (and stops everything).
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        recRef.current?.stop();
+        cancelRequest("close");
+        recRef.current?.abort();
         if ("speechSynthesis" in window) speechSynthesis.cancel();
         setOpen(false);
         buttonRef.current?.focus();
@@ -233,75 +687,17 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  function toggle() {
-    if (!open) track("chat_open", { page: location.pathname });
-    else stopVoice();
-    setOpen((o) => !o);
-  }
-
-  async function ask(question: string) {
-    const q = question.trim().slice(0, 600);
-    if (!q || busy) return;
-    setError("");
-    setInput("");
-    const history: Msg[] = [...msgs, { role: "user", text: q }];
-    setMsgs([...history, { role: "assistant", text: "" }]);
-    setBusy(true);
-    track("chat_message", { turn: history.filter((m) => m.role === "user").length });
-
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ messages: history, locale }),
-        signal: ctrl.signal,
-      });
-      if (!res.ok || !res.body) {
-        const code = (await res.json().catch(() => ({})))?.error as keyof typeof t.errors | undefined;
-        throw new Error(code && code in t.errors ? code : "generic");
-      }
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let text = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += dec.decode(value, { stream: true });
-        setMsgs([...history, { role: "assistant", text }]);
-      }
-      if (!text.trim()) throw new Error("generic");
-      if (voice) speak(text);
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-      const code = (e as Error).message as keyof typeof t.errors;
-      setError(t.errors[code] ?? t.errors.generic);
-      setMsgs(history.slice(0, -1)); // drop the question so it can be retried
-      setInput(q);
-    } finally {
-      setBusy(false);
-      abortRef.current = null;
-    }
-  }
-
-  function reset() {
-    abortRef.current?.abort();
-    stopVoice();
-    setMsgs([]);
-    setError("");
-    setBusy(false);
-    inputRef.current?.focus();
-  }
-
   const avatar = (size: number, cls: string) =>
     photoUrl ? (
-      <img src={avatarSrc(photoUrl, size * 2)} alt="" width={size} height={size} className={`rounded-full object-cover ${cls}`} />
+      <img src={photoUrl} alt="" width={size} height={size} className={`rounded-full object-cover ${cls}`} />
     ) : (
       <span className={`grid place-items-center rounded-full bg-accent font-semibold text-white ${cls}`} style={{ width: size, height: size }}>
-        {first[0]}
+        R
       </span>
     );
+
+  const left = MAX_INPUT - input.length;
+  const canSend = online && !busy && input.trim().length > 0;
 
   return (
     <>
@@ -322,7 +718,10 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
             <span aria-hidden="true" className="absolute -top-1 -end-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow">
               AI
             </span>
-            <span aria-hidden="true" className="absolute bottom-1 end-1 h-3 w-3 rounded-full border-2 border-surface bg-emerald-500" />
+            <span
+              aria-hidden="true"
+              className={`absolute bottom-1 end-1 h-3 w-3 rounded-full border-2 border-surface ${online ? "bg-emerald-500" : "bg-zinc-400"}`}
+            />
           </>
         )}
       </button>
@@ -335,17 +734,23 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
           className="chat-panel fixed bottom-24 end-5 z-50 flex max-h-[min(640px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl print:hidden"
         >
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-            {avatar(40, "h-10 w-10")}
+            <span className={`relative shrink-0 rounded-full ${speaking ? "speaking-ring" : listening ? "listening-ring" : ""}`}>
+              {avatar(40, "h-10 w-10")}
+            </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-display truncate font-semibold">{t.title}</h2>
-              <p className="truncate text-xs text-muted">{t.subtitle}</p>
+              <p className="truncate text-xs text-muted" aria-live="polite">
+                {listening ? t.listening : speaking ? t.speaking : t.subtitle}
+              </p>
             </div>
             {canSpeak && (
               <button
                 type="button"
                 onClick={() => {
-                  if (voice) speechSynthesis.cancel();
-                  else track("chat_voice", { kind: "tts_on" });
+                  if (voice) {
+                    speechSynthesis.cancel();
+                    setSpeaking(false);
+                  } else track("chat_voice", { kind: "tts_on" });
                   setVoice(!voice);
                 }}
                 aria-pressed={voice}
@@ -353,7 +758,13 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
                 title={voice ? t.voiceOff : t.voiceOn}
                 className={`rounded-full p-2 hover:bg-bg hover:text-accent ${voice ? "text-accent" : "text-muted"}`}
               >
-                {voice ? <VolumeUp aria-hidden="true" className="h-4 w-4" /> : <VolumeMute aria-hidden="true" className="h-4 w-4" />}
+                {speaking ? (
+                  <VoiceBars className="voice-bars-sm" />
+                ) : voice ? (
+                  <VolumeUp aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <VolumeMute aria-hidden="true" className="h-4 w-4" />
+                )}
               </button>
             )}
             {msgs.length > 0 && (
@@ -361,18 +772,19 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
                 <Renew aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                stopVoice();
-                setOpen(false);
-              }}
-              aria-label={t.close} className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent">
+            <button type="button" onClick={close} aria-label={t.close} className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent">
               <Close aria-hidden="true" className="h-5 w-5" />
             </button>
           </header>
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-sm" aria-live="polite" aria-busy={busy}>
+          {!online && (
+            <p role="status" className="flex items-center gap-2 border-b border-line bg-bg px-4 py-2 text-xs text-muted">
+              <WifiOff aria-hidden="true" className="h-4 w-4 shrink-0" />
+              {t.offline}
+            </p>
+          )}
+
+          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 text-sm" aria-live="polite" aria-busy={busy}>
             <div className="flex gap-2">
               {avatar(28, "mt-0.5 h-7 w-7 shrink-0")}
               <div className="rounded-2xl rounded-ss-sm bg-bg px-3 py-2">{t.hello()}</div>
@@ -380,14 +792,18 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
             {msgs.map((m, i) =>
               m.role === "user" ? (
                 <div key={i} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-se-sm bg-accent px-3 py-2 text-white">{m.text}</div>
+                  <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-se-sm bg-accent px-3 py-2 text-white">{m.text}</div>
                 </div>
               ) : (
                 <div key={i} className="flex gap-2">
                   {avatar(28, "mt-0.5 h-7 w-7 shrink-0")}
-                  <div className="max-w-[85%] rounded-2xl rounded-ss-sm bg-bg px-3 py-2">
+                  <div className="min-w-0 max-w-[85%] rounded-2xl rounded-ss-sm bg-bg px-3 py-2">
                     {m.text ? (
-                      <Rich text={m.text} />
+                      <>
+                        <Rich text={m.text} />
+                        {m.status === "cut" && <p className="mt-2 text-xs italic text-muted">{t.cut}</p>}
+                        {m.status === "interrupted" && <p className="mt-2 text-xs italic text-muted">…</p>}
+                      </>
                     ) : (
                       <span className="chat-typing inline-flex gap-1 py-1" role="status" aria-label={t.thinking}>
                         <i />
@@ -405,8 +821,9 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
                   <button
                     key={s}
                     type="button"
+                    disabled={!online}
                     onClick={() => ask(s)}
-                    className="rounded-full border border-line px-3 py-1.5 text-xs transition hover:border-accent hover:text-accent"
+                    className="rounded-full border border-line px-3 py-1.5 text-xs transition hover:border-accent hover:text-accent disabled:opacity-50"
                   >
                     {s}
                   </button>
@@ -414,8 +831,24 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
               </div>
             )}
             {error && (
-              <p role="alert" className="rounded-lg border border-line bg-bg px-3 py-2 text-xs text-muted">
-                {error}
+              <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-muted">
+                <span>{error.text}</span>
+                {error.retry && (
+                  <button
+                    type="button"
+                    disabled={!online || busy}
+                    onClick={() => retry(error.retry!)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line px-2.5 py-1 font-medium text-text hover:border-accent hover:text-accent disabled:opacity-50"
+                  >
+                    <Renew aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t.retry}
+                  </button>
+                )}
+              </div>
+            )}
+            {notice && (
+              <p role="status" className="text-center text-xs text-muted">
+                {notice}
               </p>
             )}
           </div>
@@ -423,10 +856,16 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              ask(input);
+              if (canSend) ask(input);
             }}
             className="border-t border-line p-3"
           >
+            {listening && (
+              <div ref={levelRef} className="voice-strip mb-2 flex items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 text-xs text-accent">
+                <VoiceBars className="voice-bars-lg" />
+                <span className="flex-1 truncate">{input || t.listening}</span>
+              </div>
+            )}
             <div className="flex items-end gap-2">
               <label htmlFor="chat-input" className="sr-only">
                 {t.placeholder}
@@ -435,23 +874,24 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
                 id="chat-input"
                 ref={inputRef}
                 rows={1}
-                maxLength={600}
+                maxLength={MAX_INPUT}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
-                    ask(input);
+                    if (canSend) ask(input);
                   }
                 }}
                 placeholder={listening ? t.listening : t.placeholder}
+                aria-describedby={left <= 100 ? "chat-left" : undefined}
                 className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-accent"
               />
               {canListen && (
                 <button
                   type="button"
                   onClick={toggleListen}
-                  disabled={busy}
+                  disabled={busy || !online}
                   aria-pressed={listening}
                   aria-label={listening ? t.listening : t.mic}
                   title={listening ? t.listening : t.mic}
@@ -462,16 +902,36 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
                   {listening ? <MicrophoneFilled aria-hidden="true" className="h-4 w-4" /> : <Microphone aria-hidden="true" className="h-4 w-4" />}
                 </button>
               )}
-              <button
-                type="submit"
-                disabled={busy || !input.trim()}
-                aria-label={t.send}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white transition disabled:opacity-40"
-              >
-                <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
-              </button>
+              {busy ? (
+                <button
+                  type="button"
+                  onClick={() => cancelRequest("stop")}
+                  aria-label={t.stop}
+                  title={t.stop}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:opacity-90"
+                >
+                  <StopFilledAlt aria-hidden="true" className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!canSend}
+                  aria-label={t.send}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white transition disabled:opacity-40"
+                >
+                  <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+                </button>
+              )}
             </div>
-            <p className="mt-2 text-center text-[11px] text-muted">{t.note}</p>
+            <p className="mt-2 text-center text-[11px] text-muted">
+              {left <= 100 ? (
+                <span id="chat-left" aria-live="polite">
+                  {t.left(left)}
+                </span>
+              ) : (
+                t.note
+              )}
+            </p>
           </form>
         </section>
       )}
