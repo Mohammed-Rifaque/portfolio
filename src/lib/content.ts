@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient, type Asset, type Entry, type EntrySkeletonType } from "contentful";
 import { draftMode } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import seed from "@/content/seed.json";
 import { cmsLocale, type Locale } from "@/lib/i18n";
@@ -35,11 +36,16 @@ export type Experience = {
 };
 export type Project = {
   title: string;
+  slug: string;
+  /** Longer case-study text for the detail page; falls back to the summary. */
+  details: string;
   client: string;
   summary: string;
   tags: string[];
   url: string;
   imageUrl: string;
+  /** Cover first, then gallery images; the card auto-slides through them. */
+  images: string[];
   order: number;
 };
 export const THEME_KEYS = [
@@ -106,25 +112,49 @@ const num = (v: unknown) => (typeof v === "number" ? v : 99);
  * drafts from the Preview API instead of published content.
  * Wrapped in cache() so layout, metadata and page share one fetch per request.
  */
-export const getContent = cache(async (locale: Locale = "en"): Promise<PortfolioContent> => {
-  if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) {
-    const s = seed as unknown as Omit<PortfolioContent, "source" | "preview" | "resumes">;
-    return {
-      ...s,
-      profile: { ...s.profile, gtmId: "" },
-      resumes: s.profile.resumeUrl
-        ? [{ title: "Resume", pdfUrl: s.profile.resumeUrl, docxUrl: "", isDefault: true, order: 1 }]
-        : [],
-      source: "seed",
-      preview: false,
-    };
+/** Built-in content from seed.json: used before Contentful is set up and whenever it's unreachable. */
+function seedContent(): PortfolioContent {
+  const s = seed as unknown as Omit<PortfolioContent, "source" | "preview" | "resumes">;
+  return {
+    ...s,
+    profile: { ...s.profile, gtmId: "" },
+    projects: s.projects.map((p, i) => ({
+      ...p,
+      slug: p.slug || `project-${i + 1}`,
+      details: p.details || "",
+      images: p.imageUrl ? [p.imageUrl] : [],
+    })),
+    resumes: s.profile.resumeUrl
+      ? [{ title: "Resume", pdfUrl: s.profile.resumeUrl, docxUrl: "", isDefault: true, order: 1 }]
+      : [],
+    source: "seed",
+    preview: false,
+  };
+}
+
+/**
+ * `withPreview: false` is for build-time callers (generateStaticParams, sitemap) that run
+ * outside a request, where draft mode can't be read.
+ */
+export const getContent = cache(async (locale: Locale = "en", withPreview = true): Promise<PortfolioContent> => {
+  if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) return seedContent();
+  try {
+    return await fetchContent(locale, withPreview);
+  } catch (err) {
+    unstable_rethrow(err); // let Next.js handle its own control-flow errors (draft mode, redirects)
+    // Never take the site down because the CMS is slow or offline: log it and serve the built-in copy.
+    console.error("[content] Contentful request failed, serving built-in content:", err instanceof Error ? err.message : err);
+    return seedContent();
   }
-  const preview = Boolean(CONTENTFUL_PREVIEW_TOKEN) && (await draftMode()).isEnabled;
+});
+
+async function fetchContent(locale: Locale, withPreview: boolean): Promise<PortfolioContent> {
+  const preview = withPreview && Boolean(CONTENTFUL_PREVIEW_TOKEN) && (await draftMode()).isEnabled;
 
   const client = createClient({
-    space: CONTENTFUL_SPACE_ID,
+    space: CONTENTFUL_SPACE_ID!,
     environment: CONTENTFUL_ENVIRONMENT || "master",
-    accessToken: preview ? CONTENTFUL_PREVIEW_TOKEN! : CONTENTFUL_ACCESS_TOKEN,
+    accessToken: preview ? CONTENTFUL_PREVIEW_TOKEN! : CONTENTFUL_ACCESS_TOKEN!,
     host: preview ? "preview.contentful.com" : undefined,
   });
 
@@ -201,14 +231,17 @@ export const getContent = cache(async (locale: Locale = "en"): Promise<Portfolio
         const x = f(e);
         return {
           title: str(x.title),
+          slug: str(x.slug),
+          details: str(x.details),
           client: str(x.client),
           summary: str(x.summary),
           tags: list(x.tags),
           url: str(x.url),
           imageUrl: assetUrl(x.image),
+          images: [assetUrl(x.image), ...(Array.isArray(x.gallery) ? x.gallery.map(assetUrl) : [])].filter(Boolean),
           order: num(x.order),
         };
       })
       .sort(byOrder),
   };
-});
+}

@@ -277,3 +277,25 @@ body {
     justify-content: center;
   }
 }
+
+/* Accessibility: a clear focus ring for keyboard users only (mouse clicks stay ring-free) */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+a:focus:not(:focus-visible),
+button:focus:not(:focus-visible) {
+  outline: none;
+}
+/* Sticky header shouldn't hide the element that receives focus */
+:target,
+[tabindex="-1"]:focus {
+  scroll-margin-top: 5rem;
+}
+@media (forced-colors: active) {
+  .lift,
+  .rounded-full {
+    border: 1px solid CanvasText;
+  }
+}

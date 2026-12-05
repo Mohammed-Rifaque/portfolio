@@ -1,22 +1,22 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getContent } from "@/lib/content";
-import { formatDuration, formatMonth, isLocale, ui, type Locale } from "@/lib/i18n";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SITE_URL } from "@/lib/site";
+import { formatDuration, formatMonth, isLocale, ui } from "@/lib/i18n";
 import { RevealObserver } from "@/components/RevealObserver";
-import { Logo } from "@/components/Logo";
 import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, WorkIcon } from "@/components/icons";
-import { ResumeViewer } from "@/components/ResumeViewer";
 import { TechIcon } from "@/components/TechIcon";
 import { CarbonIcon } from "@/components/CarbonIcon";
 import { ToolsMarquee } from "@/components/ToolsMarquee";
 import { HeroCanvas } from "@/components/HeroCanvas";
+import { ProjectSlider } from "@/components/ProjectSlider";
+import { QuickPreview } from "@/components/QuickPreview";
 import { ClickTracker } from "@/components/ClickTracker";
+import { SiteHeader } from "@/components/SiteHeader";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
 
-const sections = ["about", "skills", "experience", "work", "contact"] as const;
 
 function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
   return (
@@ -31,7 +31,6 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = ui[locale];
-  const other: Locale = locale === "ar" ? "en" : "ar";
   const { profile, skillGroups, experiences, projects, resumes, source, preview } = await getContent(locale);
   const initial = profile.name.trim().charAt(0).toUpperCase() || "R";
 
@@ -46,44 +45,29 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           </a>
         </div>
       )}
-      <header className="sticky top-0 z-20 border-b border-line/70 bg-bg/80 backdrop-blur">
-        <nav className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <a href="#top" aria-label={`${profile.name}, ${t.backToTop}`}>
-            <Logo name={profile.name} />
-          </a>
-          <div className="flex items-center gap-1 sm:gap-2">
-            <ul className="hidden items-center gap-1 md:flex">
-              {sections.map((id) => (
-                <li key={id}>
-                  <a href={`#${id}`} className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text">
-                    {t.nav[id]}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            {resumes.length > 0 && (
-              <ResumeViewer
-                resumes={resumes}
-                labels={{ resume: t.resume, title: t.resumeTitle, pdf: t.pdf, word: t.word, close: t.close }}
-              />
-            )}
-            <a
-              href={`/${other}`}
-              hrefLang={other}
-              lang={other}
-              data-track="language_switch"
-              data-track-to={other}
-              aria-label={t.switchLabel}
-              className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-muted transition hover:border-accent hover:text-accent"
-            >
-              {t.switchTo}
-            </a>
-            <ThemeToggle label={t.theme} />
-          </div>
-        </nav>
-      </header>
+      <SiteHeader locale={locale} profile={profile} resumes={resumes} />
 
-      <main id="top" className="mx-auto max-w-5xl px-4 sm:px-6">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 outline-none sm:px-6">
+        <span id="top" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Person",
+              name: profile.name,
+              jobTitle: profile.title,
+              description: profile.about,
+              url: `${SITE_URL}/${locale}`,
+              image: profile.photoUrl || undefined,
+              email: profile.email ? `mailto:${profile.email}` : undefined,
+              address: profile.location ? { "@type": "PostalAddress", addressLocality: profile.location } : undefined,
+              sameAs: [profile.linkedin, profile.github].filter(Boolean),
+              knowsAbout: skillGroups.flatMap((g) => g.skills),
+              knowsLanguage: ["en", "ar"],
+            }).replace(/</g, "\\u003c"),
+          }}
+        />
         {/* Hero */}
         <section className="relative isolate grid items-center gap-10 py-20 sm:py-28 md:grid-cols-[1fr_auto]">
           <HeroCanvas />
@@ -248,35 +232,34 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <SectionTitle {...t.work} />
           <div className="grid gap-5 md:grid-cols-2">
             {projects.map((p, i) => {
-              const Card = p.url ? "a" : "div";
               return (
-                <Card
-                  key={p.title}
-                  {...(p.url
-                    ? { href: p.url, target: "_blank", rel: "noreferrer", "data-track": "project_click", "data-track-project": p.title }
-                    : {})}
+                <article
+                  key={p.slug}
                   data-reveal
                   style={{ "--d": `${(i % 2) * 90}ms` } as React.CSSProperties}
-                  className={`lift group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-accent ${
+                  className={`lift group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-accent ${
                     i === 0 && projects.length % 2 === 1 ? "md:col-span-2" : ""
                   }`}
                 >
-                  {p.imageUrl && (
-                    <div className="relative aspect-[16/9] overflow-hidden border-b border-line">
-                      <Image
-                        src={p.imageUrl}
-                        alt=""
-                        fill
-                        sizes="(min-width: 768px) 50vw, 100vw"
-                        className="object-cover transition duration-500 group-hover:scale-105"
-                      />
+                  {p.images.length > 0 && (
+                    <div className="relative">
+                      <ProjectSlider images={p.images} title={p.title} slideLabel={t.slide} />
+                      <QuickPreview images={p.images} title={p.title} label={t.preview_} labels={t.gal} />
                     </div>
                   )}
                   <div className="flex flex-1 flex-col p-6">
                     <p className="text-xs font-medium uppercase tracking-wider text-accent">{p.client}</p>
                     <h3 className="font-display mt-2 text-2xl font-semibold">
-                      {p.title}
-                      {p.url && <span className="ms-1 inline-block transition group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1">↗</span>}
+                      {/* Stretched link: the whole card is clickable, while the preview and slide buttons stay separate controls. */}
+                      <a
+                        href={`/${locale}/projects/${p.slug}`}
+                        data-track="project_click"
+                        data-track-project={p.title}
+                        className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-2xl focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-[var(--accent)]"
+                      >
+                        {p.title}
+                        <span aria-hidden="true" className="ms-1 inline-block transition group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1">→</span>
+                      </a>
                     </h3>
                     <p className="mt-3 flex-1 leading-relaxed text-muted">{p.summary}</p>
                     <ul className="mt-5 flex flex-wrap gap-1.5">
@@ -288,7 +271,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                       ))}
                     </ul>
                   </div>
-                </Card>
+                </article>
               );
             })}
           </div>

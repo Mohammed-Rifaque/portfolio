@@ -4,6 +4,8 @@ import { GoogleTagManager } from "@next/third-parties/google";
 import { IBM_Plex_Sans_Arabic, Inter, Space_Grotesk } from "next/font/google";
 import { getContent, themeCss } from "@/lib/content";
 import { LOCALES, dir, isLocale } from "@/lib/i18n";
+import { SITE_URL } from "@/lib/site";
+import { OfflineSupport } from "@/components/OfflineSupport";
 import "../globals.css";
 
 const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
@@ -24,13 +26,30 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  const { profile } = await getContent(locale);
+  const { profile, skillGroups } = await getContent(locale);
   const title = `${profile.name} — ${profile.title}`;
   return {
-    title,
+    metadataBase: new URL(SITE_URL),
+    title: { default: title, template: `%s` },
     description: profile.tagline,
-    alternates: { languages: { en: "/en", ar: "/ar", "x-default": "/en" } },
-    openGraph: { title, description: profile.tagline, type: "website", locale: locale === "ar" ? "ar_QA" : "en_US" },
+    applicationName: profile.name,
+    authors: [{ name: profile.name, url: `${SITE_URL}/${locale}` }],
+    creator: profile.name,
+    keywords: skillGroups.flatMap((g) => g.skills).slice(0, 30),
+    alternates: { canonical: `/${locale}`, languages: { en: "/en", ar: "/ar", "x-default": "/en" } },
+    openGraph: {
+      title,
+      description: profile.tagline,
+      type: "profile",
+      url: `/${locale}`,
+      siteName: profile.name,
+      locale: locale === "ar" ? "ar_QA" : "en_US",
+      alternateLocale: locale === "ar" ? ["en_US"] : ["ar_QA"],
+      images: profile.photoUrl ? [{ url: profile.photoUrl, width: 1000, height: 1000, alt: profile.name }] : undefined,
+    },
+    twitter: { card: "summary", title, description: profile.tagline, images: profile.photoUrl ? [profile.photoUrl] : undefined },
+    robots: { index: true, follow: true, "max-image-preview": "large" },
+    formatDetection: { telephone: false },
   };
 }
 
@@ -52,6 +71,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
       </head>
       <body className={`${body.variable} ${display.variable} ${arabic.variable} font-sans antialiased`}>
         {children}
+        <OfflineSupport locale={locale} />
       </body>
     </html>
   );
