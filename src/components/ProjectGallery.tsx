@@ -43,7 +43,7 @@ export function ProjectGallery({ images, title, labels }: { images: string[]; ti
         if (e.key === "ArrowLeft") go(rtl ? 1 : -1);
       }}
     >
-      <div className="group relative aspect-[16/9] overflow-hidden rounded-2xl border border-line bg-bg">
+      <div className="group relative aspect-[1420/650] overflow-hidden rounded-2xl border border-line bg-surface">
         {images.map((src, n) => (
           <Image
             key={src}
@@ -52,7 +52,7 @@ export function ProjectGallery({ images, title, labels }: { images: string[]; ti
             fill
             priority={n === 0}
             sizes="(min-width: 1024px) 1024px, 100vw"
-            className={`object-cover object-top transition-opacity duration-700 ${n === i ? "opacity-100" : "opacity-0"}`}
+            className={`object-contain transition-opacity duration-700 ${n === i ? "opacity-100" : "opacity-0"}`}
           />
         ))}
         <button

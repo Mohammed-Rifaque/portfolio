@@ -16,6 +16,7 @@ export type Overview = {
     resumeOpens: number;
     downloads: number;
     contacts: number;
+    shares: number;
     viewsPrev: number;
     visitorsPrev: number;
   };
@@ -63,7 +64,8 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
             COUNT(DISTINCT visitor) FILTER (WHERE type = 'page_view')        AS visitors,
             COUNT(*) FILTER (WHERE type = 'resume_open')                     AS resume_opens,
             COUNT(*) FILTER (WHERE type = 'resume_download')                 AS downloads,
-            COUNT(*) FILTER (WHERE type = 'contact_click')                   AS contacts
+            COUNT(*) FILTER (WHERE type = 'contact_click')                   AS contacts,
+            COUNT(*) FILTER (WHERE type = 'share')                           AS shares
           FROM events WHERE ts >= ${since}`,
       sql`SELECT COUNT(*) AS views, COUNT(DISTINCT visitor) AS visitors
             FROM events WHERE type = 'page_view' AND ts >= ${prev} AND ts < ${since}`,
@@ -93,6 +95,7 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
       resumeOpens: n(k.resume_opens),
       downloads: n(k.downloads),
       contacts: n(k.contacts),
+      shares: n(k.shares),
       viewsPrev: n(p.views),
       visitorsPrev: n(p.visitors),
     },

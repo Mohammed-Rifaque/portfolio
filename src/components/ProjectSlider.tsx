@@ -33,7 +33,7 @@ export function ProjectSlider({ images, title, slideLabel }: { images: string[];
   return (
     <div
       ref={ref}
-      className="relative aspect-[16/9] overflow-hidden border-b border-line bg-bg"
+      className="relative aspect-[1420/650] overflow-hidden border-b border-line bg-surface"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -47,7 +47,7 @@ export function ProjectSlider({ images, title, slideLabel }: { images: string[];
           alt={n === 0 ? `${title} screenshot` : ""}
           fill
           sizes="(min-width: 768px) 50vw, 100vw"
-          className={`object-cover object-top transition-[opacity,transform] duration-700 group-hover:scale-[1.03] ${
+          className={`object-contain transition-[opacity,transform] duration-700 group-hover:scale-[1.02] ${
             n === i ? "opacity-100" : "opacity-0"
           }`}
           priority={false}

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ClickTracker } from "@/components/ClickTracker";
 import { ProjectGallery } from "@/components/ProjectGallery";
 import { SiteHeader } from "@/components/SiteHeader";
+import { ShareButton } from "@/components/ShareButton";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TechIcon } from "@/components/TechIcon";
 import { getContent } from "@/lib/content";
@@ -105,6 +106,7 @@ export default async function ProjectPage({ params }: Props) {
           <h1 className="font-display mt-3 text-4xl font-bold tracking-tight sm:text-6xl">{p.title}</h1>
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-muted">{p.summary}</p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
+            <ShareButton title={p.title} label={t.share} copied={t.copied} />
             {p.url && (
               <a
                 href={p.url}

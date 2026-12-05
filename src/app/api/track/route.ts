@@ -13,6 +13,7 @@ const TYPES = new Set([
   "contact_click",
   "project_click",
   "project_preview",
+  "share",
 ]);
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|vercel-screenshot|facebookexternalhit|whatsapp/i;
 

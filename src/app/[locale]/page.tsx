@@ -14,6 +14,7 @@ import { ProjectSlider } from "@/components/ProjectSlider";
 import { QuickPreview } from "@/components/QuickPreview";
 import { ClickTracker } from "@/components/ClickTracker";
 import { SiteHeader } from "@/components/SiteHeader";
+import { ShareButton } from "@/components/ShareButton";
 import { SiteFooter } from "@/components/SiteFooter";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
@@ -103,6 +104,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 <MailIcon />
                 {t.getInTouch}
               </a>
+              <ShareButton title={`${profile.name} — ${profile.title}`} label={t.share} copied={t.copied} />
             </div>
           </div>
           <div className="hero-photo relative mx-auto h-48 w-48 sm:h-60 sm:w-60">

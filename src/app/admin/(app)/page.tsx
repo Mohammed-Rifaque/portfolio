@@ -51,6 +51,8 @@ const EVENT_LABEL: Record<string, string> = {
   cta_click: "Clicked button",
   contact_click: "Contact click",
   project_click: "Opened project",
+  project_preview: "Previewed project",
+  share: "Shared page",
 };
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ range?: string; denied?: string }> }) {
@@ -99,7 +101,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <Tile label="Page views" value={k.views}>
           <Delta now={k.views} prev={k.viewsPrev} />
         </Tile>
@@ -109,6 +111,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <Tile label="Resume opens" value={k.resumeOpens} />
         <Tile label="Resume downloads" value={k.downloads} />
         <Tile label="Contact clicks" value={k.contacts} />
+        <Tile label="Shares" value={k.shares} />
       </div>
 
       <Card title="Views and visitors per day">
