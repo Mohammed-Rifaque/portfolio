@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: p.summary,
     alternates: {
       canonical: `/${locale}/projects/${slug}`,
-      languages: { en: `/en/projects/${slug}`, ar: `/ar/projects/${slug}`, "x-default": `/en/projects/${slug}` },
+      languages: { ...Object.fromEntries(LOCALES.map((l) => [l, `/${l}/projects/${slug}`])), "x-default": `/en/projects/${slug}` },
     },
     openGraph: { title, description: p.summary, type: "article", images: p.images.slice(0, 1) },
     twitter: { card: "summary_large_image", title, description: p.summary, images: p.images.slice(0, 1) },

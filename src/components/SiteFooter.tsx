@@ -3,18 +3,48 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import type { Profile } from "@/lib/content";
 import { ui, type Locale } from "@/lib/i18n";
+import { getPageLinks } from "@/lib/pages";
 
 const sections = ["about", "skills", "experience", "work", "contact"] as const;
 
 /** Shared footer: quick links, contact icons, back to top. */
-export function SiteFooter({ locale, profile, base = "" }: { locale: Locale; profile: Profile; base?: string }) {
+export async function SiteFooter({
+  locale,
+  profile,
+  base = "",
+}: {
+  locale: Locale;
+  profile: Profile;
+  base?: string;
+}) {
   const t = ui[locale];
+  const pages = await getPageLinks(locale);
   const f = t.footer;
   const social = [
-    profile.email && { href: `mailto:${profile.email}`, label: "Email", Icon: Email, track: "email_footer" },
-    profile.linkedin && { href: profile.linkedin, label: "LinkedIn", Icon: LogoLinkedin, track: "linkedin_footer" },
-    profile.github && { href: profile.github, label: "GitHub", Icon: LogoGithub, track: "github_footer" },
-  ].filter(Boolean) as { href: string; label: string; Icon: typeof Email; track: string }[];
+    profile.email && {
+      href: `mailto:${profile.email}`,
+      label: "Email",
+      Icon: Email,
+      track: "email_footer",
+    },
+    profile.linkedin && {
+      href: profile.linkedin,
+      label: "LinkedIn",
+      Icon: LogoLinkedin,
+      track: "linkedin_footer",
+    },
+    profile.github && {
+      href: profile.github,
+      label: "GitHub",
+      Icon: LogoGithub,
+      track: "github_footer",
+    },
+  ].filter(Boolean) as {
+    href: string;
+    label: string;
+    Icon: typeof Email;
+    track: string;
+  }[];
 
   return (
     <footer className="border-t border-line">
@@ -27,8 +57,21 @@ export function SiteFooter({ locale, profile, base = "" }: { locale: Locale; pro
           <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
             {sections.map((id) => (
               <li key={id}>
-                <Link href={`${base}#${id}`} className="text-muted transition hover:text-accent">
+                <Link
+                  href={`${base}#${id}`}
+                  className="text-muted transition hover:text-accent"
+                >
                   {t.nav[id]}
+                </Link>
+              </li>
+            ))}
+            {pages.map((p) => (
+              <li key={p.slug}>
+                <Link
+                  href={`/${locale}/${p.slug}`}
+                  className="text-muted transition hover:text-accent"
+                >
+                  {p.menuLabel || p.title}
                 </Link>
               </li>
             ))}
@@ -54,9 +97,13 @@ export function SiteFooter({ locale, profile, base = "" }: { locale: Locale; pro
       </div>
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-xs text-muted sm:px-6">
         <p>
-          © {new Date().getFullYear()} {profile.name}. {f.rights} <span className="mx-1">·</span> {f.built}
+          © {new Date().getFullYear()} {profile.name}. {f.rights}{" "}
+          <span className="mx-1">·</span> {f.built}
         </p>
-        <a href="#top" className="inline-flex items-center gap-1.5 transition hover:text-accent">
+        <a
+          href="#top"
+          className="inline-flex items-center gap-1.5 transition hover:text-accent"
+        >
           <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
           {f.top}
         </a>

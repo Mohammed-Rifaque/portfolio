@@ -140,18 +140,21 @@ export async function translationMap(content: PortfolioContent, locale: Locale, 
   return { total: strings.length, translated: translated.filter((t, i) => t !== strings[i]).length, map };
 }
 
-export async function localize(
-  content: PortfolioContent,
+/**
+ * Translates any list of English strings into one language: CMS overrides first, then Gemini
+ * (cached) for whatever is missing. Returns English → translation for everything it could do.
+ */
+export async function translateStrings(
+  input: string[],
   locale: Locale,
   overrides: Overrides = {},
   /** Max wait for Gemini; pages use 40 s, the admin export waits as long as it takes. */
   timeoutMs = 40_000,
-): Promise<PortfolioContent> {
-  const strings = collect(content);
-  if (!strings.length) return content;
+): Promise<Map<string, string>> {
+  const strings = [...new Set(input.filter((s) => s && s.trim() && !/^https?:\/\//.test(s)))];
+  const map = new Map<string, string>();
   // Only text without a CMS translation goes to Gemini (none at all once the CMS is filled in).
   const missing = strings.filter((s) => !(typeof overrides[s] === "string" && overrides[s].trim()));
-  const map = new Map<string, string>();
   if (missing.length) {
     const hash = createHash("sha256").update(JSON.stringify(missing)).digest("hex").slice(0, 16);
     const id = `${locale}:${hash}`;
@@ -166,8 +169,8 @@ export async function localize(
           cached().finally(() => setTimeout(() => inflight.delete(id), 60_000)),
         );
       }
-      // Never let a slow translation hold up a build or a page: after 40 s show English for now;
-      // the request keeps going, fills the cache, and the next hourly refresh picks it up.
+      // Never let a slow translation hold up a build or a page: after the timeout show English for
+      // now; the next hourly refresh picks the translation up from the cache.
       const machine = await Promise.race([
         inflight.get(id)!,
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`timed out after ${timeoutMs / 1000} s`)), timeoutMs)),
@@ -178,5 +181,16 @@ export async function localize(
     }
   }
   for (const [en, txt] of Object.entries(overrides)) if (typeof txt === "string" && txt.trim()) map.set(en, txt);
-  return apply(content, map);
+  return map;
+}
+
+export async function localize(
+  content: PortfolioContent,
+  locale: Locale,
+  overrides: Overrides = {},
+  timeoutMs = 40_000,
+): Promise<PortfolioContent> {
+  const strings = collect(content);
+  if (!strings.length) return content;
+  return apply(content, await translateStrings(strings, locale, overrides, timeoutMs));
 }
