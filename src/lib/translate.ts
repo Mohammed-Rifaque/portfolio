@@ -109,8 +109,9 @@ const inflight = new Map<string, Promise<string[]>>();
 
 /** English → translated text for every string on the site in one language (for saving into the CMS). */
 export async function translationMap(content: PortfolioContent, locale: Locale, overrides: Overrides = {}) {
+  // Wait for Gemini however long it takes (the route allows up to 5 minutes).
   const strings = collect(content);
-  const out = await localize(content, locale, overrides);
+  const out = await localize(content, locale, overrides, 280_000);
   const translated = collect(out);
   // collect() walks both in the same order; dedupe can shift indexes, so map by walking fields again.
   const map: Record<string, string> = {};
@@ -139,7 +140,13 @@ export async function translationMap(content: PortfolioContent, locale: Locale, 
   return { total: strings.length, translated: translated.filter((t, i) => t !== strings[i]).length, map };
 }
 
-export async function localize(content: PortfolioContent, locale: Locale, overrides: Overrides = {}): Promise<PortfolioContent> {
+export async function localize(
+  content: PortfolioContent,
+  locale: Locale,
+  overrides: Overrides = {},
+  /** Max wait for Gemini; pages use 40 s, the admin export waits as long as it takes. */
+  timeoutMs = 40_000,
+): Promise<PortfolioContent> {
   const strings = collect(content);
   if (!strings.length) return content;
   // Only text without a CMS translation goes to Gemini (none at all once the CMS is filled in).
@@ -163,7 +170,7 @@ export async function localize(content: PortfolioContent, locale: Locale, overri
       // the request keeps going, fills the cache, and the next hourly refresh picks it up.
       const machine = await Promise.race([
         inflight.get(id)!,
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out after 40 s")), 40_000)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`timed out after ${timeoutMs / 1000} s`)), timeoutMs)),
       ]);
       missing.forEach((s, i) => machine[i] && map.set(s, machine[i]));
     } catch (err) {

@@ -5,6 +5,9 @@ import { isLocale, isMachineTranslated } from "@/lib/i18n";
 import { can, isRole } from "@/lib/rbac";
 import { translationMap } from "@/lib/translate";
 
+// Translating a whole language with Gemini can take a minute or two.
+export const maxDuration = 300;
+
 /**
  * GET /api/admin/translations?locale=hi — the full English → Hindi (etc.) text map the site uses,
  * so it can be saved into the Contentful "Translation" entry and edited there.
