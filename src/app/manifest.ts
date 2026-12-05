@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 /** Web app manifest: lets visitors "install" the portfolio and supports the offline mode. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Mohammed Rifaque — Frontend Engineer",
+    name: "Mohammed Rifaque — Frontend Developer",
     short_name: "Rifaq",
     description: "Portfolio of Mohammed Rifaque, frontend engineer (React, Next.js, Vue).",
     start_url: "/en",
