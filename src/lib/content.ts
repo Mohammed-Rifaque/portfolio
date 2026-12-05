@@ -16,7 +16,10 @@ export type Profile = {
   github: string;
   photoUrl: string;
   resumeUrl: string;
+  /** Google Tag Manager container ID, managed in Contentful. Empty = no tracking. */
+  gtmId: string;
 };
+export type Resume = { title: string; pdfUrl: string; docxUrl: string; isDefault: boolean; order: number };
 export type SkillGroup = { name: string; skills: string[]; order: number };
 export type Experience = {
   role: string;
@@ -24,6 +27,10 @@ export type Experience = {
   location: string;
   period: string;
   highlights: string[];
+  /** ISO dates from Contentful; endDate empty = current job. */
+  startDate: string;
+  endDate: string;
+  technologies: string[];
   order: number;
 };
 export type Project = {
@@ -70,6 +77,8 @@ export type PortfolioContent = {
   skillGroups: SkillGroup[];
   experiences: Experience[];
   projects: Project[];
+  /** Default resume first. */
+  resumes: Resume[];
   source: "contentful" | "seed";
   /** True when showing unpublished drafts. */
   preview: boolean;
@@ -99,7 +108,16 @@ const num = (v: unknown) => (typeof v === "number" ? v : 99);
  */
 export const getContent = cache(async (locale: Locale = "en"): Promise<PortfolioContent> => {
   if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) {
-    return { ...(seed as Omit<PortfolioContent, "source" | "preview">), source: "seed", preview: false };
+    const s = seed as unknown as Omit<PortfolioContent, "source" | "preview" | "resumes">;
+    return {
+      ...s,
+      profile: { ...s.profile, gtmId: "" },
+      resumes: s.profile.resumeUrl
+        ? [{ title: "Resume", pdfUrl: s.profile.resumeUrl, docxUrl: "", isDefault: true, order: 1 }]
+        : [],
+      source: "seed",
+      preview: false,
+    };
   }
   const preview = Boolean(CONTENTFUL_PREVIEW_TOKEN) && (await draftMode()).isEnabled;
 
@@ -112,14 +130,17 @@ export const getContent = cache(async (locale: Locale = "en"): Promise<Portfolio
 
   const [themes, profiles, skills, experiences, projects] = await Promise.all([
     client.getEntries({ locale: cmsLocale(locale), content_type: "theme", limit: 1 }).catch(() => ({ items: [] })),
-    client.getEntries({ locale: cmsLocale(locale), content_type: "profile", limit: 1 }),
+    // include: 2 resolves the linked active theme, resumes and their files in one request
+    client.getEntries({ locale: cmsLocale(locale), content_type: "profile", limit: 1, include: 2 }),
     client.getEntries({ locale: cmsLocale(locale), content_type: "skillGroup", limit: 100 }),
     client.getEntries({ locale: cmsLocale(locale), content_type: "experience", limit: 100 }),
     client.getEntries({ locale: cmsLocale(locale), content_type: "project", limit: 100 }),
   ]);
 
   const p = profiles.items[0] ? f(profiles.items[0]) : {};
-  const t = themes.items[0] ? f(themes.items[0] as Entry<EntrySkeletonType>) : {};
+  // The theme picked in Profile → Active theme; otherwise the first theme entry.
+  const active = (p.activeTheme as Entry<EntrySkeletonType> | undefined)?.fields as Fields | undefined;
+  const t = active ?? (themes.items[0] ? f(themes.items[0] as Entry<EntrySkeletonType>) : {});
   const theme: Partial<Theme> = {};
   for (const k of THEME_KEYS) if (str(t[k])) theme[k] = str(t[k]);
 
@@ -138,7 +159,24 @@ export const getContent = cache(async (locale: Locale = "en"): Promise<Portfolio
       github: str(p.github),
       photoUrl: assetUrl(p.photo),
       resumeUrl: assetUrl(p.resume),
+      gtmId: /^GTM-[A-Z0-9]{4,12}$/.test(str(p.gtmId)) ? str(p.gtmId) : "",
     },
+    resumes: (() => {
+      const linked = (Array.isArray(p.resumes) ? p.resumes : [])
+        .map((e: Entry<EntrySkeletonType>) => e?.fields as Fields | undefined)
+        .filter((x): x is Fields => Boolean(x && assetUrl(x.pdf)))
+        .map((x) => ({
+          title: str(x.title),
+          pdfUrl: assetUrl(x.pdf),
+          docxUrl: assetUrl(x.docx),
+          isDefault: x.isDefault === true,
+          order: num(x.order),
+        }))
+        .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.order - b.order);
+      if (linked.length) return linked;
+      const legacy = assetUrl(p.resume);
+      return legacy ? [{ title: "", pdfUrl: legacy, docxUrl: "", isDefault: true, order: 1 }] : [];
+    })(),
     skillGroups: skills.items
       .map((e) => ({ name: str(f(e).name), skills: list(f(e).skills), order: num(f(e).order) }))
       .sort(byOrder),
@@ -151,6 +189,9 @@ export const getContent = cache(async (locale: Locale = "en"): Promise<Portfolio
           location: str(x.location),
           period: str(x.period),
           highlights: list(x.highlights),
+          startDate: str(x.startDate),
+          endDate: str(x.endDate),
+          technologies: list(x.technologies),
           order: num(x.order),
         };
       })

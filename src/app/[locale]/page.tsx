@@ -1,13 +1,14 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getContent } from "@/lib/content";
-import { isLocale, ui, type Locale } from "@/lib/i18n";
+import { formatDuration, formatMonth, isLocale, ui, type Locale } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { RevealObserver } from "@/components/RevealObserver";
 import { Logo } from "@/components/Logo";
 import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, WorkIcon } from "@/components/icons";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { TechIcon } from "@/components/TechIcon";
+import { ClickTracker } from "@/components/ClickTracker";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
@@ -28,7 +29,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   if (!isLocale(locale)) notFound();
   const t = ui[locale];
   const other: Locale = locale === "ar" ? "en" : "ar";
-  const { profile, skillGroups, experiences, projects, source, preview } = await getContent(locale);
+  const { profile, skillGroups, experiences, projects, resumes, source, preview } = await getContent(locale);
   const initial = profile.name.trim().charAt(0).toUpperCase() || "R";
 
   return (
@@ -57,16 +58,18 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 </li>
               ))}
             </ul>
-            {profile.resumeUrl && (
+            {resumes.length > 0 && (
               <ResumeViewer
-                url={profile.resumeUrl}
-                labels={{ resume: t.resume, title: t.resumeTitle, download: t.download, close: t.close }}
+                resumes={resumes}
+                labels={{ resume: t.resume, title: t.resumeTitle, pdf: t.pdf, word: t.word, close: t.close }}
               />
             )}
             <a
               href={`/${other}`}
               hrefLang={other}
               lang={other}
+              data-track="language_switch"
+              data-track-to={other}
               aria-label={t.switchLabel}
               className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-muted transition hover:border-accent hover:text-accent"
             >
@@ -93,6 +96,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             <div style={{ "--d": "320ms" } as React.CSSProperties} className="hero-in mt-8 flex flex-wrap gap-3">
               <a
                 href="#work"
+                data-track="cta_click"
+                data-track-label="view_work"
                 className="group inline-flex items-center gap-2 rounded-full bg-text px-5 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
                 <WorkIcon />
@@ -101,6 +106,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               </a>
               <a
                 href={`mailto:${profile.email}`}
+                data-track="contact_click"
+                data-track-method="email_hero"
                 className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium transition hover:border-accent hover:text-accent"
               >
                 <MailIcon />
@@ -161,27 +168,67 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         {/* Experience */}
         <section id="experience" className="border-t border-line py-20">
           <SectionTitle {...t.experience} />
-          <ol className="relative space-y-12 border-s border-line ps-6 sm:ps-8">
-            {experiences.map((x) => (
-              <li key={`${x.company}-${x.period}`} data-reveal className="relative">
-                <span className="absolute -start-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-bg bg-accent sm:-start-[39px]" />
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                  <h3 className="font-display text-xl font-semibold">
-                    {x.role} <span className="text-accent">· {x.company}</span>
-                  </h3>
-                  <p className="text-sm text-muted">{x.period}</p>
-                </div>
-                <p className="mt-1 text-sm text-muted">{x.location}</p>
-                <ul className="mt-4 space-y-2">
-                  {x.highlights.map((h) => (
-                    <li key={h} className="flex gap-3 leading-relaxed text-muted">
-                      <span className="mt-2.5 h-1 w-3 shrink-0 rounded bg-line" />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+          <ol data-reveal-rail className="timeline relative space-y-8 ps-8 sm:ps-12">
+            {experiences.map((x) => {
+              const current = !x.endDate && Boolean(x.startDate);
+              const from = formatMonth(x.startDate, locale);
+              const to = x.endDate ? formatMonth(x.endDate, locale) : t.present;
+              const duration = formatDuration(x.startDate, x.endDate, locale);
+              return (
+                <li key={`${x.company}-${x.order}`} data-reveal className="relative">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -start-8 top-7 grid h-4 w-4 -translate-x-1/2 place-items-center rounded-full border-2 border-accent bg-bg sm:-start-12 rtl:translate-x-1/2 ${
+                      current ? "pulse-dot" : ""
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                  </span>
+                  <article className="lift rounded-2xl border border-line bg-surface p-5 hover:border-accent sm:p-7">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span dir="auto" className="rounded-full bg-accent-soft px-3 py-1 font-medium text-accent">
+                        {from ? `${from} – ${to}` : x.period}
+                      </span>
+                      {duration && <span className="text-muted">· {duration}</span>}
+                      {current && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 px-2.5 py-0.5 text-xs font-medium text-accent">
+                          <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" />
+                          {t.current}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display mt-4 text-xl font-semibold sm:text-2xl">{x.role}</h3>
+                    <p className="mt-1 text-muted">
+                      <span className="font-medium text-text" dir="ltr">
+                        {x.company}
+                      </span>
+                      {x.location && <span> · {x.location}</span>}
+                    </p>
+                    <ul className="mt-5 space-y-2.5">
+                      {x.highlights.map((h) => (
+                        <li key={h} className="flex gap-3 leading-relaxed text-muted">
+                          <span aria-hidden="true" className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent/70" />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {x.technologies.length > 0 && (
+                      <ul className="mt-5 flex flex-wrap gap-1.5 border-t border-line pt-5">
+                        {x.technologies.map((tech) => (
+                          <li
+                            key={tech}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted"
+                          >
+                            <TechIcon name={tech} className="h-3 w-3" />
+                            <span dir="ltr">{tech}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                </li>
+              );
+            })}
           </ol>
         </section>
 
@@ -194,7 +241,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               return (
                 <Card
                   key={p.title}
-                  {...(p.url ? { href: p.url, target: "_blank", rel: "noreferrer" } : {})}
+                  {...(p.url
+                    ? { href: p.url, target: "_blank", rel: "noreferrer", "data-track": "project_click", "data-track-project": p.title }
+                    : {})}
                   data-reveal
                   style={{ "--d": `${(i % 2) * 90}ms` } as React.CSSProperties}
                   className={`lift group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-accent ${
@@ -246,6 +295,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a
               href={`mailto:${profile.email}`}
+              data-track="contact_click"
+              data-track-method="email"
               className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-bg transition hover:opacity-90"
             >
               <MailIcon />
@@ -256,6 +307,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 href={profile.linkedin}
                 target="_blank"
                 rel="noreferrer"
+                data-track="contact_click"
+                data-track-method="linkedin"
                 className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 font-medium transition hover:border-accent hover:text-accent"
               >
                 <LinkedInIcon />
@@ -267,6 +320,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 href={profile.github}
                 target="_blank"
                 rel="noreferrer"
+                data-track="contact_click"
+                data-track-method="github"
                 className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 font-medium transition hover:border-accent hover:text-accent"
               >
                 <GitHubIcon />
@@ -284,6 +339,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         )}
       </footer>
       <RevealObserver />
+      <ClickTracker />
     </>
   );
 }

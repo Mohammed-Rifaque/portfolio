@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { GoogleTagManager } from "@next/third-parties/google";
 import { IBM_Plex_Sans_Arabic, Inter, Space_Grotesk } from "next/font/google";
 import { getContent, themeCss } from "@/lib/content";
 import { LOCALES, dir, isLocale } from "@/lib/i18n";
@@ -39,9 +40,11 @@ const themeScript = `(function(){document.documentElement.classList.add("js");tr
 export default async function RootLayout({ children, params }: Readonly<{ children: React.ReactNode } & Props>) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const { theme } = await getContent(locale);
+  const { theme, profile } = await getContent(locale);
   return (
     <html lang={locale} dir={dir(locale)} suppressHydrationWarning>
+      {/* GTM container ID comes from Contentful (Profile → Google Tag Manager ID); no ID = no tracking. */}
+      {profile.gtmId && <GoogleTagManager gtmId={profile.gtmId} dataLayer={{ site_language: locale }} />}
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Colours picked in Contentful; themeCss only lets through valid hex values. */}

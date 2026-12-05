@@ -214,3 +214,28 @@ body {
     animation: none;
   }
 }
+
+/* Experience timeline: a rail that fades from the accent colour, drawn in as it scrolls into view */
+.timeline::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.5rem 0;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, var(--accent), color-mix(in oklab, var(--accent) 25%, var(--line)) 60%, transparent);
+  transform-origin: top;
+}
+.js .timeline::before {
+  transform: scaleY(0);
+  transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.js .timeline.is-visible::before {
+  transform: scaleY(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .js .timeline::before {
+    transform: none;
+    transition: none;
+  }
+}

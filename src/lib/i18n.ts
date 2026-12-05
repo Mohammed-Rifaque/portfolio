@@ -12,7 +12,8 @@ export const ui = {
     nav: { about: "About", skills: "Skills", experience: "Experience", work: "Work", contact: "Contact" },
     resume: "Resume",
     resumeTitle: "Mohammed Rifaque — Resume",
-    download: "Download",
+    pdf: "PDF",
+    word: "Word",
     close: "Close",
     viewWork: "View work",
     getInTouch: "Get in touch",
@@ -31,12 +32,15 @@ export const ui = {
     switchTo: "العربية",
     switchLabel: "اقرأ هذه الصفحة بالعربية",
     theme: "Toggle colour theme",
+    present: "Present",
+    current: "Current",
   },
   ar: {
     nav: { about: "نبذة", skills: "المهارات", experience: "الخبرات", work: "الأعمال", contact: "تواصل" },
     resume: "السيرة الذاتية",
     resumeTitle: "السيرة الذاتية — محمد رفاق",
-    download: "تنزيل",
+    pdf: "PDF",
+    word: "Word",
     close: "إغلاق",
     viewWork: "شاهد أعمالي",
     getInTouch: "تواصل معي",
@@ -55,5 +59,36 @@ export const ui = {
     switchTo: "English",
     switchLabel: "Read this page in English",
     theme: "تبديل نمط الألوان",
+    present: "حتى الآن",
+    current: "حاليًا",
   },
 } as const;
+
+/** "Feb 2025" / "فبراير 2025" (Western digits in Arabic, as is common in Qatar). */
+export function formatMonth(iso: string, l: Locale) {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat(l === "ar" ? "ar-u-nu-latn" : "en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(iso),
+  );
+}
+
+/** Length of a job, e.g. "2 yrs 1 mo" / "سنتان و شهر". */
+export function formatDuration(startIso: string, endIso: string, l: Locale) {
+  if (!startIso) return "";
+  const s = new Date(startIso);
+  const e = endIso ? new Date(endIso) : new Date();
+  const total = Math.max(1, (e.getUTCFullYear() - s.getUTCFullYear()) * 12 + e.getUTCMonth() - s.getUTCMonth() + (endIso ? 0 : 1));
+  const y = Math.floor(total / 12);
+  const m = total % 12;
+  if (l === "en") {
+    const part = (n: number, w: string) => (n ? `${n} ${w}${n > 1 ? "s" : ""}` : "");
+    return [part(y, "yr"), part(m, "mo")].filter(Boolean).join(" ");
+  }
+  const pr = new Intl.PluralRules("ar");
+  const ar = (n: number, one: string, two: string, few: string, many: string) => {
+    if (!n) return "";
+    const c = pr.select(n);
+    return c === "one" ? one : c === "two" ? two : c === "few" ? `${n} ${few}` : `${n} ${many}`;
+  };
+  return [ar(y, "سنة", "سنتان", "سنوات", "سنة"), ar(m, "شهر", "شهران", "أشهر", "شهرًا")].filter(Boolean).join(" و");
+}

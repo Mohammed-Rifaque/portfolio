@@ -2,32 +2,48 @@
 
 import { useRef, useState } from "react";
 import { ResumeIcon } from "@/components/icons";
+import { track } from "@/lib/track";
 
-type Labels = { resume: string; close: string; download: string; title: string };
+type Resume = { title: string; pdfUrl: string; docxUrl: string };
+type Labels = { resume: string; close: string; pdf: string; word: string; title: string };
+
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14" />
+  </svg>
+);
 
 /**
- * Resume button that opens the PDF in an in-page viewer on desktop.
- * Phones get the PDF in a new tab instead, because mobile browsers
- * don't render PDFs properly inside a page.
+ * Resume button that opens the PDF in an in-page viewer on desktop, with tabs when
+ * there are several resumes and downloads for PDF and Word. Phones get the PDF in a
+ * new tab instead, because mobile browsers don't render PDFs properly inside a page.
  */
-export function ResumeViewer({ url, labels }: { url: string; labels: Labels }) {
+export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: Labels }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [active, setActive] = useState(0);
+  const [loaded, setLoaded] = useState<Record<number, boolean>>({});
+  const current = resumes[active] ?? resumes[0];
+  if (!current) return null;
+  const name = (r: Resume) => r.title || labels.resume;
 
   function open(e: React.MouseEvent) {
+    track("resume_open", { resume: name(current) });
     if (window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) return; // follow the link normally
     e.preventDefault();
     dialog.current?.showModal();
   }
 
+  const btn =
+    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition";
+
   return (
     <>
       <a
-        href={url}
+        href={resumes[0].pdfUrl}
         target="_blank"
         rel="noreferrer"
         onClick={open}
-        className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
+        className={`${btn} bg-accent text-bg hover:opacity-90`}
       >
         <ResumeIcon />
         {labels.resume}
@@ -37,24 +53,55 @@ export function ResumeViewer({ url, labels }: { url: string; labels: Labels }) {
         ref={dialog}
         aria-label={labels.title}
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="resume-dialog m-auto h-[min(92vh,1100px)] w-[min(94vw,900px)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-text shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+        className="resume-dialog m-auto h-[min(92vh,1100px)] w-[min(94vw,920px)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-text shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
       >
         <div className="flex h-full flex-col">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <p className="font-display font-semibold">{labels.title}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+            {resumes.length > 1 ? (
+              <div role="tablist" aria-label={labels.title} className="flex flex-wrap gap-1 rounded-full bg-bg p-1">
+                {resumes.map((r, i) => (
+                  <button
+                    key={r.pdfUrl}
+                    role="tab"
+                    aria-selected={i === active}
+                    onClick={() => {
+                      setActive(i);
+                      track("resume_switch", { resume: name(r) });
+                    }}
+                    className={`rounded-full px-3 py-1 text-sm transition ${
+                      i === active ? "bg-surface font-medium text-text shadow-sm" : "text-muted hover:text-text"
+                    }`}
+                  >
+                    {name(r)}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="font-display font-semibold">{current.title || labels.title}</p>
+            )}
             <div className="flex items-center gap-2">
               <a
-                href={url}
+                href={current.pdfUrl}
                 target="_blank"
                 rel="noreferrer"
                 download
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
+                onClick={() => track("resume_download", { resume: name(current), format: "pdf" })}
+                className={`${btn} bg-accent text-bg hover:opacity-90`}
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14" />
-                </svg>
-                {labels.download}
+                <DownloadIcon />
+                {labels.pdf}
               </a>
+              {current.docxUrl && (
+                <a
+                  href={current.docxUrl}
+                  download
+                  onClick={() => track("resume_download", { resume: name(current), format: "docx" })}
+                  className={`${btn} border border-line hover:border-accent hover:text-accent`}
+                >
+                  <DownloadIcon />
+                  {labels.word}
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => dialog.current?.close()}
@@ -68,16 +115,17 @@ export function ResumeViewer({ url, labels }: { url: string; labels: Labels }) {
             </div>
           </div>
           <div className="relative flex-1 bg-bg">
-            {!loaded && (
-              <div className="absolute inset-0 grid place-items-center text-sm text-muted">
+            {!loaded[active] && (
+              <div className="absolute inset-0 grid place-items-center">
                 <span className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-accent" />
               </div>
             )}
             <iframe
-              src={`${url}#view=FitH&toolbar=0`}
-              title={labels.title}
+              key={current.pdfUrl}
+              src={`${current.pdfUrl}#view=FitH&toolbar=0`}
+              title={name(current)}
               loading="lazy"
-              onLoad={() => setLoaded(true)}
+              onLoad={() => setLoaded((l) => ({ ...l, [active]: true }))}
               className="relative h-full w-full"
             />
           </div>
