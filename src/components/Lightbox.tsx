@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Close } from "@carbon/icons-react";
+import { Watermark } from "@/components/Watermark";
 import Image from "next/image";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
@@ -71,6 +72,7 @@ export const Lightbox = forwardRef<LightboxHandle, { images: string[]; title: st
           </div>
           <div className="relative flex-1 bg-bg">
             <Image key={images[i]} src={images[i]} alt={`${title} — ${i + 1} ${labels.of} ${images.length}`} fill sizes="96vw" className="object-contain" />
+            <Watermark size="lg" />
             {images.length > 1 && (
               <>
                 <button

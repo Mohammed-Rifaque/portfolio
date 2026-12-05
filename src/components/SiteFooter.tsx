@@ -1,0 +1,70 @@
+import { ArrowUp, Email, LogoGithub, LogoLinkedin } from "@carbon/icons-react";
+import Link from "next/link";
+import { Logo } from "@/components/Logo";
+import type { Profile } from "@/lib/content";
+import { ui, type Locale } from "@/lib/i18n";
+
+const sections = ["about", "skills", "experience", "work", "contact"] as const;
+const TEXT = {
+  en: { built: "Built with Next.js, Contentful and Tailwind CSS", top: "Back to top", rights: "All rights reserved." },
+  ar: { built: "صُمّم باستخدام Next.js وContentful وTailwind CSS", top: "العودة إلى الأعلى", rights: "جميع الحقوق محفوظة." },
+};
+
+/** Shared footer: quick links, contact icons, back to top. */
+export function SiteFooter({ locale, profile, base = "" }: { locale: Locale; profile: Profile; base?: string }) {
+  const t = ui[locale];
+  const f = TEXT[locale];
+  const social = [
+    profile.email && { href: `mailto:${profile.email}`, label: "Email", Icon: Email, track: "email_footer" },
+    profile.linkedin && { href: profile.linkedin, label: "LinkedIn", Icon: LogoLinkedin, track: "linkedin_footer" },
+    profile.github && { href: profile.github, label: "GitHub", Icon: LogoGithub, track: "github_footer" },
+  ].filter(Boolean) as { href: string; label: string; Icon: typeof Email; track: string }[];
+
+  return (
+    <footer className="border-t border-line">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto_auto] md:items-start">
+        <div>
+          <Logo name={profile.name} />
+          <p className="mt-3 max-w-xs text-sm text-muted">{profile.title}</p>
+        </div>
+        <nav aria-label="Footer">
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+            {sections.map((id) => (
+              <li key={id}>
+                <Link href={`${base}#${id}`} className="text-muted transition hover:text-accent">
+                  {t.nav[id]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <ul className="flex gap-2">
+          {social.map(({ href, label, Icon, track }) => (
+            <li key={label}>
+              <a
+                href={href}
+                target={href.startsWith("mailto:") ? undefined : "_blank"}
+                rel="noreferrer"
+                aria-label={label}
+                data-track="contact_click"
+                data-track-method={track}
+                className="grid h-10 w-10 place-items-center rounded-full border border-line text-muted transition hover:border-accent hover:text-accent"
+              >
+                <Icon aria-hidden="true" className="h-4 w-4" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-xs text-muted sm:px-6">
+        <p>
+          © {new Date().getFullYear()} {profile.name}. {f.rights} <span className="mx-1">·</span> {f.built}
+        </p>
+        <a href="#top" className="inline-flex items-center gap-1.5 transition hover:text-accent">
+          <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
+          {f.top}
+        </a>
+      </div>
+    </footer>
+  );
+}

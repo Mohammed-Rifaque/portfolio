@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContent } from "@/lib/content";
 import { SITE_URL } from "@/lib/site";
@@ -13,6 +14,7 @@ import { ProjectSlider } from "@/components/ProjectSlider";
 import { QuickPreview } from "@/components/QuickPreview";
 import { ClickTracker } from "@/components/ClickTracker";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
@@ -31,7 +33,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = ui[locale];
-  const { profile, skillGroups, experiences, projects, resumes, source, preview } = await getContent(locale);
+  const { profile, skillGroups, experiences, projects, resumes, preview } = await getContent(locale);
   const initial = profile.name.trim().charAt(0).toUpperCase() || "R";
 
   return (
@@ -251,7 +253,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     <p className="text-xs font-medium uppercase tracking-wider text-accent">{p.client}</p>
                     <h3 className="font-display mt-2 text-2xl font-semibold">
                       {/* Stretched link: the whole card is clickable, while the preview and slide buttons stay separate controls. */}
-                      <a
+                      <Link
                         href={`/${locale}/projects/${p.slug}`}
                         data-track="project_click"
                         data-track-project={p.title}
@@ -259,7 +261,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                       >
                         {p.title}
                         <span aria-hidden="true" className="ms-1 inline-block transition group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1">→</span>
-                      </a>
+                      </Link>
                     </h3>
                     <p className="mt-3 flex-1 leading-relaxed text-muted">{p.summary}</p>
                     <ul className="mt-5 flex flex-wrap gap-1.5">
@@ -326,12 +328,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </section>
       </main>
 
-      <footer className="border-t border-line py-8 text-center text-sm text-muted">
-        © {new Date().getFullYear()} {profile.name}
-        {source === "seed" && process.env.NODE_ENV !== "production" && (
-          <span className="ms-2 rounded bg-accent-soft px-2 py-0.5 text-xs text-accent">sample content</span>
-        )}
-      </footer>
+      <SiteFooter locale={locale} profile={profile} />
       <RevealObserver />
       <ClickTracker />
     </>

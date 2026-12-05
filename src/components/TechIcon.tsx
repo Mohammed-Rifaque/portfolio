@@ -4,7 +4,7 @@ import {
   type CarbonIconType,
 } from "@carbon/icons-react";
 import {
-  siBootstrap, siChartdotjs, siClaude, siContentful, siCss, siD3, siDocker, siGit, siGithub, siGithubcopilot,
+  siBitbucket, siBootstrap, siChartdotjs, siClickup, siFigma, siClaude, siContentful, siCss, siD3, siDocker, siGit, siGithub, siGithubcopilot,
   siGooglegemini, siGoogletagmanager, siHtml5, siI18next, siJavascript, siJest, siJira, siLit, siMui, siNextdotjs,
   siNuxt, siPinia, siPostman, siRadixui, siReact, siReacthookform, siRedis, siRedux, siSass, siShadcnui,
   siSocketdotio, siSonarqubeserver, siTailwindcss, siTestinglibrary, siTypescript, siVuedotjs, siWebcomponentsdotorg,
@@ -47,6 +47,9 @@ const BRANDS: [RegExp, SimpleIcon][] = [
   [/github/i, siGithub],
   [/^git$/i, siGit],
   [/jira/i, siJira],
+  [/bitbucket/i, siBitbucket],
+  [/clickup/i, siClickup],
+  [/figma/i, siFigma],
   [/postman/i, siPostman],
   [/sonar/i, siSonarqubeserver],
   [/tag manager|gtm/i, siGoogletagmanager],

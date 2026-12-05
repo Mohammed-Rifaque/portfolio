@@ -1,4 +1,5 @@
 import { Logo } from "@/components/Logo";
+import Link from "next/link";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Profile, Resume } from "@/lib/content";
@@ -42,9 +43,9 @@ export function SiteHeader({
             <ul className="hidden items-center gap-1 md:flex">
               {sections.map((id) => (
                 <li key={id}>
-                  <a href={`${base}#${id}`} className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text">
+                  <Link href={`${base}#${id}`} className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text">
                     {t.nav[id]}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -62,7 +63,7 @@ export function SiteHeader({
                 }`}
               />
               {(["en", "ar"] as const).map((l) => (
-                <a
+                <Link
                   key={l}
                   href={`/${l}${switchPath}`}
                   hrefLang={l}
@@ -75,7 +76,7 @@ export function SiteHeader({
                   }`}
                 >
                   {l === "en" ? "EN" : "عربي"}
-                </a>
+                </Link>
               ))}
             </div>
             <ThemeToggle label={t.theme} />

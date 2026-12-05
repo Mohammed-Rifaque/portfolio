@@ -1,9 +1,11 @@
 import { Launch } from "@carbon/icons-react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ClickTracker } from "@/components/ClickTracker";
 import { ProjectGallery } from "@/components/ProjectGallery";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { TechIcon } from "@/components/TechIcon";
 import { getContent } from "@/lib/content";
 import { isLocale, LOCALES, ui } from "@/lib/i18n";
@@ -39,6 +41,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function Block({ lines }: { lines: string[] }) {
+  if (lines.every((l) => l.startsWith("- "))) {
+    return (
+      <ul className="mt-3 space-y-2">
+        {lines.map((l) => (
+          <li key={l} className="flex gap-3">
+            <span aria-hidden="true" className="mt-3 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+            <span>{l.slice(2)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return <p className="mt-3">{lines.join(" ")}</p>;
+}
+
 export default async function ProjectPage({ params }: Props) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
@@ -69,11 +87,12 @@ export default async function ProjectPage({ params }: Props) {
     <>
       <SiteHeader locale={locale} profile={profile} resumes={resumes} base={`/${locale}`} switchPath={`/projects/${slug}`} />
       <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-24 outline-none sm:px-6">
+        <span id="top" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
         <nav aria-label="Breadcrumb" className="pt-10 text-sm">
-          <a href={`/${locale}#work`} className="inline-flex items-center gap-1.5 text-muted transition hover:text-accent">
+          <Link href={`/${locale}#work`} className="inline-flex items-center gap-1.5 text-muted transition hover:text-accent">
             <span aria-hidden="true" className="rtl:-scale-x-100">←</span> {t.backToWork}
-          </a>
+          </Link>
         </nav>
 
         <header className="hero-in py-10">
@@ -119,9 +138,19 @@ export default async function ProjectPage({ params }: Props) {
               {t.myRole}
             </h2>
             <div className="mt-4 space-y-4 text-lg leading-relaxed text-muted">
-              {paragraphs.map((para) => (
-                <p key={para}>{para}</p>
-              ))}
+              {/* Light formatting from Contentful: "## Heading", "- bullet" lines, blank line = new paragraph */}
+              {paragraphs.map((block, bi) => {
+                const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+                if (lines[0]?.startsWith("## ")) {
+                  return (
+                    <div key={bi} className="pt-4">
+                      <h3 className="font-display text-xl font-semibold text-text">{lines[0].slice(3)}</h3>
+                      {lines.slice(1).length > 0 && <Block lines={lines.slice(1)} />}
+                    </div>
+                  );
+                }
+                return <Block key={bi} lines={lines} />;
+              })}
             </div>
           </section>
           {p.tags.length > 0 && (
@@ -143,21 +172,22 @@ export default async function ProjectPage({ params }: Props) {
 
         {projects.length > 1 && (
           <nav aria-label={`${t.prevProject} / ${t.nextProject}`} className="grid gap-4 border-t border-line pt-10 sm:grid-cols-2">
-            <a href={`/${locale}/projects/${prev.slug}`} className="lift group rounded-2xl border border-line bg-surface p-5 hover:border-accent">
+            <Link href={`/${locale}/projects/${prev.slug}`} className="lift group rounded-2xl border border-line bg-surface p-5 hover:border-accent">
               <span className="text-sm text-muted">
                 <span aria-hidden="true" className="inline-block rtl:-scale-x-100">←</span> {t.prevProject}
               </span>
               <span className="font-display mt-1 block text-lg font-semibold">{prev.title}</span>
-            </a>
-            <a href={`/${locale}/projects/${next.slug}`} className="lift group rounded-2xl border border-line bg-surface p-5 text-end hover:border-accent">
+            </Link>
+            <Link href={`/${locale}/projects/${next.slug}`} className="lift group rounded-2xl border border-line bg-surface p-5 text-end hover:border-accent">
               <span className="text-sm text-muted">
                 {t.nextProject} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
               </span>
               <span className="font-display mt-1 block text-lg font-semibold">{next.title}</span>
-            </a>
+            </Link>
           </nav>
         )}
       </main>
+      <SiteFooter locale={locale} profile={profile} base={`/${locale}`} />
       <ClickTracker />
     </>
   );

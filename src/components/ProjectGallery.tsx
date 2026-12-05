@@ -1,37 +1,115 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Maximize } from "@carbon/icons-react";
 import Image from "next/image";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Lightbox, type LightboxHandle, type LightboxLabels } from "@/components/Lightbox";
+import { Watermark } from "@/components/Watermark";
 
-/** Screenshot grid on the project page; each image opens the full-screen viewer. */
+/**
+ * Project screenshots as a carousel: large image with arrows, auto-advance every 5s
+ * (paused on hover/focus, off for reduced motion), a thumbnail strip, and click-to-zoom
+ * into the full-screen viewer. Keyboard: ←/→ on the carousel, Enter on the image.
+ */
 export function ProjectGallery({ images, title, labels }: { images: string[]; title: string; labels: LightboxLabels & { open: string } }) {
   const box = useRef<LightboxHandle>(null);
+  const [i, setI] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const many = images.length > 1;
+  const go = (d: number) => setI((n) => (n + d + images.length) % images.length);
+
+  useEffect(() => {
+    if (!many || paused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((n) => (n + 1) % images.length), 5000);
+    return () => clearInterval(t);
+  }, [many, paused, images.length]);
+
   if (!images.length) return null;
+  const alt = (n: number) => `${title} — ${n + 1} ${labels.of} ${images.length}`;
+
   return (
-    <>
-      <ul className="grid gap-4 sm:grid-cols-2">
+    <div
+      role="region"
+      aria-roledescription="carousel"
+      aria-label={title}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+      onKeyDown={(e) => {
+        const rtl = document.documentElement.dir === "rtl";
+        if (e.key === "ArrowRight") go(rtl ? -1 : 1);
+        if (e.key === "ArrowLeft") go(rtl ? 1 : -1);
+      }}
+    >
+      <div className="group relative aspect-[16/9] overflow-hidden rounded-2xl border border-line bg-bg">
         {images.map((src, n) => (
-          <li key={src} className={n === 0 ? "sm:col-span-2" : ""}>
+          <Image
+            key={src}
+            src={src}
+            alt={n === i ? alt(n) : ""}
+            fill
+            priority={n === 0}
+            sizes="(min-width: 1024px) 1024px, 100vw"
+            className={`object-cover object-top transition-opacity duration-700 ${n === i ? "opacity-100" : "opacity-0"}`}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={(e) => box.current?.open(i, e.currentTarget)}
+          aria-label={`${labels.open}: ${alt(i)}`}
+          className="absolute inset-0 z-[4] cursor-zoom-in"
+        />
+        <span aria-hidden="true" className="pointer-events-none absolute end-3 top-3 z-[5] grid h-9 w-9 place-items-center rounded-full bg-black/50 text-white opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
+          <Maximize className="h-4 w-4" />
+        </span>
+        <Watermark />
+        {many && (
+          <>
             <button
               type="button"
-              aria-label={`${labels.open}: ${title} — ${n + 1} ${labels.of} ${images.length}`}
-              onClick={(e) => box.current?.open(n, e.currentTarget)}
-              className="group relative block aspect-[16/9] w-full overflow-hidden rounded-2xl border border-line bg-bg"
+              onClick={() => go(-1)}
+              aria-label={labels.prev}
+              className="absolute start-3 top-1/2 z-[6] grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/70"
             >
-              <Image
-                src={src}
-                alt=""
-                fill
-                sizes={n === 0 ? "(min-width: 1024px) 1024px, 100vw" : "(min-width: 640px) 50vw, 100vw"}
-                priority={n === 0}
-                className="object-cover object-top transition duration-500 group-hover:scale-[1.02]"
-              />
+              <ChevronLeft aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" />
             </button>
-          </li>
-        ))}
-      </ul>
+            <button
+              type="button"
+              onClick={() => go(1)}
+              aria-label={labels.next}
+              className="absolute end-3 top-1/2 z-[6] grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/70"
+            >
+              <ChevronRight aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" />
+            </button>
+            <p aria-live="polite" className="absolute bottom-3 start-3 z-[5] rounded-full bg-black/45 px-2.5 py-1 text-xs text-white/90 backdrop-blur-sm">
+              {i + 1} {labels.of} {images.length}
+            </p>
+          </>
+        )}
+      </div>
+
+      {many && (
+        <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">
+          {images.map((src, n) => (
+            <li key={src} className="shrink-0">
+              <button
+                type="button"
+                onClick={() => setI(n)}
+                aria-label={alt(n)}
+                aria-current={n === i}
+                className={`relative block h-16 w-28 overflow-hidden rounded-lg border-2 transition sm:h-20 sm:w-36 ${
+                  n === i ? "border-accent" : "border-transparent opacity-60 hover:opacity-100"
+                }`}
+              >
+                <Image src={src} alt="" fill sizes="144px" className="object-cover object-top" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <Lightbox ref={box} images={images} title={title} labels={labels} />
-    </>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Watermark } from "@/components/Watermark";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -52,6 +53,7 @@ export function ProjectSlider({ images, title, slideLabel }: { images: string[];
           priority={false}
         />
       ))}
+      <Watermark />
       {many && (
         <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1.5 backdrop-blur-sm" dir="ltr">
           {images.map((src, n) => (
