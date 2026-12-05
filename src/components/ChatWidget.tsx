@@ -10,10 +10,10 @@ type Msg = { role: "user" | "assistant"; text: string };
 
 const T = {
   en: {
-    open: "Chat with my AI assistant",
-    title: "Ask me anything",
-    subtitle: "AI version of me · answers from this portfolio",
-    hello: (n: string) => `Hi, I'm ${n}'s AI assistant 👋 Ask me about my projects, skills or experience.`,
+    open: "Chat with Rifaq.ai, my AI assistant",
+    title: "Rifaq.ai",
+    subtitle: "My AI twin · powered by Gemini",
+    hello: () => `Hi, I'm Rifaq.ai 👋 the AI version of me. Ask about my projects, skills or experience.`,
     placeholder: "Ask about my work…",
     send: "Send",
     reset: "Start over",
@@ -33,10 +33,10 @@ const T = {
     micDenied: "Microphone access was blocked. You can type instead.",
   },
   ar: {
-    open: "تحدّث مع مساعدي الذكي",
-    title: "اسألني أي شيء",
-    subtitle: "نسختي بالذكاء الاصطناعي · إجابات من هذا الموقع",
-    hello: (n: string) => `مرحبًا، أنا المساعد الذكي لـ${n} 👋 اسألني عن مشاريعي أو مهاراتي أو خبراتي.`,
+    open: "تحدّث مع Rifaq.ai، مساعدي الذكي",
+    title: "Rifaq.ai",
+    subtitle: "نسختي بالذكاء الاصطناعي · مدعوم بـ Gemini",
+    hello: () => `مرحبًا، أنا Rifaq.ai 👋 نسختي بالذكاء الاصطناعي. اسألني عن مشاريعي أو مهاراتي أو خبراتي.`,
     placeholder: "اسأل عن أعمالي…",
     send: "إرسال",
     reset: "محادثة جديدة",
@@ -375,7 +375,7 @@ export function ChatWidget({ locale, name, photoUrl }: { locale: Locale; name: s
           <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-sm" aria-live="polite" aria-busy={busy}>
             <div className="flex gap-2">
               {avatar(28, "mt-0.5 h-7 w-7 shrink-0")}
-              <div className="rounded-2xl rounded-ss-sm bg-bg px-3 py-2">{t.hello(first)}</div>
+              <div className="rounded-2xl rounded-ss-sm bg-bg px-3 py-2">{t.hello()}</div>
             </div>
             {msgs.map((m, i) =>
               m.role === "user" ? (

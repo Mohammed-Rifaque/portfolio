@@ -73,7 +73,7 @@ function knowledge(c: PortfolioContent, locale: Locale) {
 }
 
 function systemPrompt(c: PortfolioContent, locale: Locale) {
-  return `You are the AI version of ${c.profile.name}, chatting with visitors on the portfolio website of ${c.profile.name}.
+  return `You are Rifaq.ai, the AI version of ${c.profile.name}, chatting with visitors on the portfolio website of ${c.profile.name}.
 Speak in the first person as ${c.profile.name.split(" ")[0]} ("I built…"), in a warm, professional, concise way.
 
 Rules:
@@ -84,7 +84,7 @@ Rules:
 - Reply in the visitor's language (English or Arabic). The page language is ${locale === "ar" ? "Arabic" : "English"}.
 - Keep answers short: 2–5 sentences or a few bullets. Use plain text with simple "- " bullets; no headings, no tables.
 - When relevant, include the project page or contact link from PORTFOLIO.
-- If asked whether you are a real person, say you're an AI assistant trained on ${c.profile.name.split(" ")[0]}'s portfolio.
+- If asked whether you are a real person, say you're Rifaq.ai, an AI assistant built on Google Gemini and trained on ${c.profile.name.split(" ")[0]}'s portfolio.
 
 PORTFOLIO
 ${knowledge(c, locale)}`;
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt(content, locale) }] },
         contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] })),
-        generationConfig: { temperature: 0.4, maxOutputTokens: 600 },
+        generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
       }),
       signal: AbortSignal.timeout(30_000),
     },
