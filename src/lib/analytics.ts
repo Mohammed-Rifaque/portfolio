@@ -17,6 +17,7 @@ export type Overview = {
     downloads: number;
     contacts: number;
     shares: number;
+    chats: number;
     viewsPrev: number;
     visitorsPrev: number;
   };
@@ -26,11 +27,12 @@ export type Overview = {
   devices: Breakdown;
   browsers: Breakdown;
   countries: Breakdown;
+  cities: Breakdown;
   referrers: Breakdown;
   projects: Breakdown;
   downloadsByFormat: Breakdown;
   contactMethods: Breakdown;
-  recent: { ts: string; type: string; path: string | null; country: string | null; device: string | null; meta: Record<string, string> }[];
+  recent: { ts: string; type: string; path: string | null; country: string | null; city: string | null; device: string | null; meta: Record<string, string> }[];
 };
 
 /** Everything the overview page needs, in a handful of parallel queries. */
@@ -40,9 +42,11 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
   const since = new Date(Date.now() - days * 864e5).toISOString();
   const prev = new Date(Date.now() - 2 * days * 864e5).toISOString();
 
-  const breakdown = async (column: "path" | "locale" | "device" | "browser" | "country" | "referrer", type = "page_view") => {
+  const breakdown = async (column: "path" | "locale" | "device" | "browser" | "country" | "referrer" | "city", type = "page_view") => {
+    // Cities read better with their country ("Doha, QA").
+    const expr = column === "city" ? "city || COALESCE(', ' || country, '')" : column;
     const rows = (await sql.query(
-      `SELECT COALESCE(${column}, '(none)') AS label, COUNT(*) AS value
+      `SELECT COALESCE(${expr}, '(none)') AS label, COUNT(*) AS value
          FROM events WHERE type = $1 AND ts >= $2
         GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
       [type, since],
@@ -57,7 +61,7 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
     return rows.map((r) => ({ label: String(r.label), value: n(r.value) }));
   };
 
-  const [kpiRows, prevRows, dailyRows, pages, languages, devices, browsers, countries, referrers, projects, formats, contacts, recentRows] =
+  const [kpiRows, prevRows, dailyRows, pages, languages, devices, browsers, countries, cities, referrers, projects, formats, contacts, recentRows] =
     await Promise.all([
       sql`SELECT
             COUNT(*) FILTER (WHERE type = 'page_view')                       AS views,
@@ -65,7 +69,8 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
             COUNT(*) FILTER (WHERE type = 'resume_open')                     AS resume_opens,
             COUNT(*) FILTER (WHERE type = 'resume_download')                 AS downloads,
             COUNT(*) FILTER (WHERE type = 'contact_click')                   AS contacts,
-            COUNT(*) FILTER (WHERE type = 'share')                           AS shares
+            COUNT(*) FILTER (WHERE type = 'share')                           AS shares,
+            COUNT(*) FILTER (WHERE type = 'chat_message')                    AS chats
           FROM events WHERE ts >= ${since}`,
       sql`SELECT COUNT(*) AS views, COUNT(DISTINCT visitor) AS visitors
             FROM events WHERE type = 'page_view' AND ts >= ${prev} AND ts < ${since}`,
@@ -79,11 +84,12 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
       breakdown("device"),
       breakdown("browser"),
       breakdown("country"),
+      breakdown("city"),
       breakdown("referrer"),
       metaBreakdown("project_click", "project"),
       metaBreakdown("resume_download", "format"),
       metaBreakdown("contact_click", "method"),
-      sql`SELECT ts, type, path, country, device, meta FROM events ORDER BY ts DESC LIMIT 15`,
+      sql`SELECT ts, type, path, country, city, device, meta FROM events ORDER BY ts DESC LIMIT 15`,
     ]);
 
   const k = (kpiRows as Row[])[0] ?? {};
@@ -96,6 +102,7 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
       downloads: n(k.downloads),
       contacts: n(k.contacts),
       shares: n(k.shares),
+      chats: n(k.chats),
       viewsPrev: n(p.views),
       visitorsPrev: n(p.visitors),
     },
@@ -105,6 +112,7 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
     devices,
     browsers,
     countries,
+    cities,
     referrers: referrers.map((r) => (r.label === "(none)" ? { ...r, label: "Direct / none" } : r)),
     projects,
     downloadsByFormat: formats,
@@ -114,6 +122,7 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
       type: String(r.type),
       path: (r.path as string) ?? null,
       country: (r.country as string) ?? null,
+      city: (r.city as string) ?? null,
       device: (r.device as string) ?? null,
       meta: (r.meta as Record<string, string>) ?? {},
     })),

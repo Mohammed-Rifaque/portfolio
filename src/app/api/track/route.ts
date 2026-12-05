@@ -14,6 +14,9 @@ const TYPES = new Set([
   "project_click",
   "project_preview",
   "share",
+  "chat_open",
+  "chat_message",
+  "chat_voice",
 ]);
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|vercel-screenshot|facebookexternalhit|whatsapp/i;
 
@@ -28,6 +31,16 @@ function browser(ua: string) {
   if (/firefox|fxios/i.test(ua)) return "Firefox";
   if (/safari/i.test(ua)) return "Safari";
   return "Other";
+}
+/** Vercel sends the visitor's city URL-encoded (e.g. "Doha", "New%20York"); the IP itself is never stored. */
+function city(req: NextRequest) {
+  const raw = req.headers.get("x-vercel-ip-city");
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw).slice(0, 80);
+  } catch {
+    return raw.slice(0, 80);
+  }
 }
 function referrerHost(ref: unknown, host: string | null) {
   if (typeof ref !== "string" || !ref) return null;
@@ -74,13 +87,14 @@ export async function POST(req: NextRequest) {
   }
 
   await sql`
-    INSERT INTO events (type, path, locale, referrer, country, device, browser, visitor, meta)
+    INSERT INTO events (type, path, locale, referrer, country, city, device, browser, visitor, meta)
     VALUES (
       ${type},
       ${clip(body.path)},
       ${clip(body.locale, 5)},
       ${referrerHost(body.referrer, req.nextUrl.hostname.replace(/^www\./, ""))},
       ${req.headers.get("x-vercel-ip-country")},
+      ${city(req)},
       ${device(ua)},
       ${browser(ua)},
       ${visitorId(req, ua)},

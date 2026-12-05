@@ -101,7 +101,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid gap-4 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
         <Tile label="Page views" value={k.views}>
           <Delta now={k.views} prev={k.viewsPrev} />
         </Tile>
@@ -112,6 +112,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         <Tile label="Resume downloads" value={k.downloads} />
         <Tile label="Contact clicks" value={k.contacts} />
         <Tile label="Shares" value={k.shares} />
+        <Tile label="Chat questions" value={k.chats} />
       </div>
 
       <Card title="Views and visitors per day">
@@ -121,6 +122,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card title="Countries">
           <BarList items={o.countries} />
+        </Card>
+        <Card title="Cities">
+          <BarList items={o.cities} />
         </Card>
         <Card title="Where visitors came from">
           <BarList items={o.referrers} />
@@ -162,7 +166,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                     </span>
                   </span>
                   <span className="text-xs text-muted">
-                    {[e.country, e.device].filter(Boolean).join(" · ")} · {new Date(e.ts).toLocaleString("en-GB", { timeZone: "UTC" })}
+                    {[e.city, e.country, e.device].filter(Boolean).join(" · ")} · {new Date(e.ts).toLocaleString("en-GB", { timeZone: "UTC" })}
                   </span>
                 </li>
               ))}

@@ -17,6 +17,8 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ NOT NULL DEFAULT now(), type TEXT NOT NULL,
     path TEXT, locale TEXT, referrer TEXT, country TEXT, device TEXT, browser TEXT,
     visitor TEXT NOT NULL, meta JSONB NOT NULL DEFAULT '{}'::jsonb)`;
+  // City-level location from Vercel's edge headers (never the raw IP).
+  await sql`ALTER TABLE events ADD COLUMN IF NOT EXISTS city TEXT`;
   await sql`CREATE INDEX IF NOT EXISTS events_ts_idx ON events (ts DESC)`;
   await sql`CREATE INDEX IF NOT EXISTS events_type_ts_idx ON events (type, ts DESC)`;
   await sql`CREATE TABLE IF NOT EXISTS audit_log (

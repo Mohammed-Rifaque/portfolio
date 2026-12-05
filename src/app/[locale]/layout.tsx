@@ -6,6 +6,7 @@ import { getContent, themeCss } from "@/lib/content";
 import { LOCALES, dir, isLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { OfflineSupport } from "@/components/OfflineSupport";
+import { ChatWidget } from "@/components/ChatWidget";
 import "../globals.css";
 
 const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
@@ -72,6 +73,8 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
       <body className={`${body.variable} ${display.variable} ${arabic.variable} font-sans antialiased`}>
         {children}
         <OfflineSupport locale={locale} />
+        {/* The chat only appears once a Gemini key is configured. */}
+        {process.env.GEMINI_API_KEY && <ChatWidget locale={locale} name={profile.name} photoUrl={profile.photoUrl} />}
       </body>
     </html>
   );
