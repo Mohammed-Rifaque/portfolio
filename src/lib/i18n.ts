@@ -11,6 +11,9 @@ export const ui = {
   en: {
     nav: { about: "About", skills: "Skills", experience: "Experience", work: "Work", contact: "Contact" },
     resume: "Resume",
+    resumeTitle: "Mohammed Rifaque — Resume",
+    download: "Download",
+    close: "Close",
     viewWork: "View work",
     getInTouch: "Get in touch",
     about: { kicker: "About", title: "A bit about me." },
@@ -32,6 +35,9 @@ export const ui = {
   ar: {
     nav: { about: "نبذة", skills: "المهارات", experience: "الخبرات", work: "الأعمال", contact: "تواصل" },
     resume: "السيرة الذاتية",
+    resumeTitle: "السيرة الذاتية — محمد رفاق",
+    download: "تنزيل",
+    close: "إغلاق",
     viewWork: "شاهد أعمالي",
     getInTouch: "تواصل معي",
     about: { kicker: "نبذة", title: "نبذة عنّي." },

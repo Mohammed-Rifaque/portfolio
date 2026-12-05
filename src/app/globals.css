@@ -194,3 +194,23 @@ body {
     transition: none;
   }
 }
+
+/* Resume viewer: gentle zoom-in when opened */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.resume-dialog[open] {
+  animation: dialog-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resume-dialog[open] {
+    animation: none;
+  }
+}

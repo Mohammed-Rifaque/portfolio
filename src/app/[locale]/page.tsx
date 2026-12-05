@@ -5,7 +5,9 @@ import { isLocale, ui, type Locale } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { RevealObserver } from "@/components/RevealObserver";
 import { Logo } from "@/components/Logo";
-import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, ResumeIcon, WorkIcon } from "@/components/icons";
+import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, WorkIcon } from "@/components/icons";
+import { ResumeViewer } from "@/components/ResumeViewer";
+import { TechIcon } from "@/components/TechIcon";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
@@ -56,15 +58,10 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               ))}
             </ul>
             {profile.resumeUrl && (
-              <a
-                href={profile.resumeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
-              >
-                <ResumeIcon />
-                {t.resume}
-              </a>
+              <ResumeViewer
+                url={profile.resumeUrl}
+                labels={{ resume: t.resume, title: t.resumeTitle, download: t.download, close: t.close }}
+              />
             )}
             <a
               href={`/${other}`}
@@ -150,8 +147,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-muted">{g.name}</h3>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {g.skills.map((s) => (
-                    <li key={s} className="rounded-md bg-bg px-2 py-1 text-sm">
-                      {s}
+                    <li key={s} className="inline-flex items-center gap-1.5 rounded-md bg-bg px-2 py-1 text-sm">
+                      <TechIcon name={s} />
+                      <span dir="ltr">{s}</span>
                     </li>
                   ))}
                 </ul>
@@ -223,8 +221,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     <p className="mt-3 flex-1 leading-relaxed text-muted">{p.summary}</p>
                     <ul className="mt-5 flex flex-wrap gap-1.5">
                       {p.tags.map((t) => (
-                        <li key={t} className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
-                          {t}
+                        <li key={t} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
+                          <TechIcon name={t} className="h-3 w-3" />
+                          <span dir="ltr">{t}</span>
                         </li>
                       ))}
                     </ul>
