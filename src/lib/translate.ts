@@ -142,26 +142,34 @@ export async function translationMap(content: PortfolioContent, locale: Locale, 
 export async function localize(content: PortfolioContent, locale: Locale, overrides: Overrides = {}): Promise<PortfolioContent> {
   const strings = collect(content);
   if (!strings.length) return content;
-  const hash = createHash("sha256").update(JSON.stringify(strings)).digest("hex").slice(0, 16);
-  const id = `${locale}:${hash}`;
-  let machine: string[] = [];
-  try {
-    if (!inflight.has(id)) {
-      const cached = unstable_cache(() => gemini(strings, LOCALE_INFO[locale].english), ["translate", locale, hash], {
-        revalidate: 60 * 60 * 24 * 30,
-        tags: ["translations"],
-      });
-      inflight.set(
-        id,
-        cached().finally(() => setTimeout(() => inflight.delete(id), 60_000)),
-      );
-    }
-    machine = await inflight.get(id)!;
-  } catch (err) {
-    console.error(`[translate] ${locale} failed, showing English:`, err instanceof Error ? err.message : err);
-  }
+  // Only text without a CMS translation goes to Gemini (none at all once the CMS is filled in).
+  const missing = strings.filter((s) => !(typeof overrides[s] === "string" && overrides[s].trim()));
   const map = new Map<string, string>();
-  strings.forEach((s, i) => machine[i] && map.set(s, machine[i]));
+  if (missing.length) {
+    const hash = createHash("sha256").update(JSON.stringify(missing)).digest("hex").slice(0, 16);
+    const id = `${locale}:${hash}`;
+    try {
+      if (!inflight.has(id)) {
+        const cached = unstable_cache(() => gemini(missing, LOCALE_INFO[locale].english), ["translate", locale, hash], {
+          revalidate: 60 * 60 * 24 * 30,
+          tags: ["translations"],
+        });
+        inflight.set(
+          id,
+          cached().finally(() => setTimeout(() => inflight.delete(id), 60_000)),
+        );
+      }
+      // Never let a slow translation hold up a build or a page: after 40 s show English for now;
+      // the request keeps going, fills the cache, and the next hourly refresh picks it up.
+      const machine = await Promise.race([
+        inflight.get(id)!,
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out after 40 s")), 40_000)),
+      ]);
+      missing.forEach((s, i) => machine[i] && map.set(s, machine[i]));
+    } catch (err) {
+      console.error(`[translate] ${locale} failed, showing English for now:`, err instanceof Error ? err.message : err);
+    }
+  }
   for (const [en, txt] of Object.entries(overrides)) if (typeof txt === "string" && txt.trim()) map.set(en, txt);
   return apply(content, map);
 }
