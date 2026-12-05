@@ -65,3 +65,9 @@ To get a visual colour picker instead of typing hex codes:
 
 Published changes then show up within seconds. Without the webhook the site still refreshes
 at least once an hour.
+
+## Languages (English + Arabic)
+
+- English lives at `/en` (the root `/` redirects there) and Arabic at `/ar`, with full right-to-left layout and the IBM Plex Sans Arabic font. The header has a language switcher.
+- Contentful has an **Arabic (`ar`)** locale that falls back to English. Translatable fields: profile name/title/tagline/about/location, skill group names, experience role/location/period/highlights, and project title/client/summary. Anything left empty in Arabic shows the English text.
+- Interface labels that aren't in Contentful (menu, buttons, section titles) are in `src/lib/i18n.ts`.

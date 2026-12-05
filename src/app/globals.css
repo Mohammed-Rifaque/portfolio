@@ -35,8 +35,31 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --font-sans: var(--font-body);
-  --font-display: var(--font-display);
+  --font-sans: var(--ff-body);
+  --font-display: var(--ff-display);
+}
+
+/* Latin fonts first, Arabic font for Arabic glyphs; in Arabic pages the Arabic font leads. */
+/* Defined on body: the next/font variables live on <body>, so they must be resolved there. */
+body {
+  --ff-body: var(--font-latin-body), var(--font-arabic), system-ui, sans-serif;
+  --ff-display: var(--font-latin-display), var(--font-arabic), system-ui, sans-serif;
+}
+:root[lang="ar"] body {
+  --ff-body: var(--font-arabic), var(--font-latin-body), system-ui, sans-serif;
+  --ff-display: var(--font-arabic), var(--font-latin-display), system-ui, sans-serif;
+}
+/* Arabic script has no capitals and suffers from wide letter-spacing. */
+:root[lang="ar"] .uppercase {
+  text-transform: none;
+}
+:root[lang="ar"] [class*="tracking-"] {
+  letter-spacing: 0;
+}
+:root[lang="ar"] h1,
+:root[lang="ar"] h2,
+:root[lang="ar"] h3 {
+  line-height: 1.35;
 }
 
 html {

@@ -3,6 +3,7 @@ import { createClient, type Asset, type Entry, type EntrySkeletonType } from "co
 import { draftMode } from "next/headers";
 import { cache } from "react";
 import seed from "@/content/seed.json";
+import { cmsLocale, type Locale } from "@/lib/i18n";
 
 export type Profile = {
   name: string;
@@ -96,7 +97,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : 99);
  * drafts from the Preview API instead of published content.
  * Wrapped in cache() so layout, metadata and page share one fetch per request.
  */
-export const getContent = cache(async (): Promise<PortfolioContent> => {
+export const getContent = cache(async (locale: Locale = "en"): Promise<PortfolioContent> => {
   if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) {
     return { ...(seed as Omit<PortfolioContent, "source" | "preview">), source: "seed", preview: false };
   }
@@ -110,11 +111,11 @@ export const getContent = cache(async (): Promise<PortfolioContent> => {
   });
 
   const [themes, profiles, skills, experiences, projects] = await Promise.all([
-    client.getEntries({ content_type: "theme", limit: 1 }).catch(() => ({ items: [] })),
-    client.getEntries({ content_type: "profile", limit: 1 }),
-    client.getEntries({ content_type: "skillGroup", limit: 100 }),
-    client.getEntries({ content_type: "experience", limit: 100 }),
-    client.getEntries({ content_type: "project", limit: 100 }),
+    client.getEntries({ locale: cmsLocale(locale), content_type: "theme", limit: 1 }).catch(() => ({ items: [] })),
+    client.getEntries({ locale: cmsLocale(locale), content_type: "profile", limit: 1 }),
+    client.getEntries({ locale: cmsLocale(locale), content_type: "skillGroup", limit: 100 }),
+    client.getEntries({ locale: cmsLocale(locale), content_type: "experience", limit: 100 }),
+    client.getEntries({ locale: cmsLocale(locale), content_type: "project", limit: 100 }),
   ]);
 
   const p = profiles.items[0] ? f(profiles.items[0]) : {};

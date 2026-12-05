@@ -1,5 +1,7 @@
 import Image from "next/image";
+import { notFound } from "next/navigation";
 import { getContent } from "@/lib/content";
+import { isLocale, ui, type Locale } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { RevealObserver } from "@/components/RevealObserver";
 import { Logo } from "@/components/Logo";
@@ -8,13 +10,7 @@ import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, ResumeIcon, WorkIcon } f
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
 
-const nav = [
-  { href: "#about", label: "About" },
-  { href: "#skills", label: "Skills" },
-  { href: "#experience", label: "Experience" },
-  { href: "#work", label: "Work" },
-  { href: "#contact", label: "Contact" },
-];
+const sections = ["about", "skills", "experience", "work", "contact"] as const;
 
 function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
   return (
@@ -25,31 +21,36 @@ function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
   );
 }
 
-export default async function Home() {
-  const { profile, skillGroups, experiences, projects, source, preview } = await getContent();
+export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  const t = ui[locale];
+  const other: Locale = locale === "ar" ? "en" : "ar";
+  const { profile, skillGroups, experiences, projects, source, preview } = await getContent(locale);
   const initial = profile.name.trim().charAt(0).toUpperCase() || "R";
 
   return (
     <>
       {preview && (
         <div className="sticky top-0 z-30 flex items-center justify-center gap-3 bg-accent px-4 py-2 text-sm font-medium text-bg">
-          Preview mode: showing unpublished drafts
+          {t.preview}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API route needs a full request, not client navigation */}
           <a href="/api/draft/disable" className="rounded-full bg-bg/20 px-3 py-0.5 underline-offset-2 hover:underline">
-            Exit preview
+            {t.exitPreview}
           </a>
         </div>
       )}
       <header className="sticky top-0 z-20 border-b border-line/70 bg-bg/80 backdrop-blur">
         <nav className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <a href="#top" aria-label={`${profile.name}, back to top`}>
+          <a href="#top" aria-label={`${profile.name}, ${t.backToTop}`}>
             <Logo name={profile.name} />
           </a>
           <div className="flex items-center gap-1 sm:gap-2">
             <ul className="hidden items-center gap-1 md:flex">
-              {nav.map((n) => (
-                <li key={n.href}>
-                  <a href={n.href} className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text">
-                    {n.label}
+              {sections.map((id) => (
+                <li key={id}>
+                  <a href={`#${id}`} className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text">
+                    {t.nav[id]}
                   </a>
                 </li>
               ))}
@@ -62,10 +63,19 @@ export default async function Home() {
                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
                 <ResumeIcon />
-                Resume
+                {t.resume}
               </a>
             )}
-            <ThemeToggle />
+            <a
+              href={`/${other}`}
+              hrefLang={other}
+              lang={other}
+              aria-label={t.switchLabel}
+              className="rounded-full border border-line px-3 py-1.5 text-sm font-medium text-muted transition hover:border-accent hover:text-accent"
+            >
+              {t.switchTo}
+            </a>
+            <ThemeToggle label={t.theme} />
           </div>
         </nav>
       </header>
@@ -89,7 +99,7 @@ export default async function Home() {
                 className="group inline-flex items-center gap-2 rounded-full bg-text px-5 py-2.5 text-sm font-medium text-bg transition hover:opacity-90"
               >
                 <WorkIcon />
-                View work
+                {t.viewWork}
                 <ArrowIcon />
               </a>
               <a
@@ -97,7 +107,7 @@ export default async function Home() {
                 className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium transition hover:border-accent hover:text-accent"
               >
                 <MailIcon />
-                Get in touch
+                {t.getInTouch}
               </a>
             </div>
           </div>
@@ -122,13 +132,13 @@ export default async function Home() {
 
         {/* About */}
         <section id="about" className="border-t border-line py-20">
-          <SectionTitle kicker="About" title="A bit about me." />
+          <SectionTitle {...t.about} />
           <p data-reveal className="max-w-3xl text-lg leading-relaxed text-muted">{profile.about}</p>
         </section>
 
         {/* Skills */}
         <section id="skills" className="border-t border-line py-20">
-          <SectionTitle kicker="Skills" title="Tools I work with." />
+          <SectionTitle {...t.skills} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {skillGroups.map((g, i) => (
               <div
@@ -152,11 +162,11 @@ export default async function Home() {
 
         {/* Experience */}
         <section id="experience" className="border-t border-line py-20">
-          <SectionTitle kicker="Experience" title="Where I've worked." />
-          <ol className="relative space-y-12 border-l border-line pl-6 sm:pl-8">
+          <SectionTitle {...t.experience} />
+          <ol className="relative space-y-12 border-s border-line ps-6 sm:ps-8">
             {experiences.map((x) => (
               <li key={`${x.company}-${x.period}`} data-reveal className="relative">
-                <span className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-bg bg-accent sm:-left-[39px]" />
+                <span className="absolute -start-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-bg bg-accent sm:-start-[39px]" />
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
                   <h3 className="font-display text-xl font-semibold">
                     {x.role} <span className="text-accent">· {x.company}</span>
@@ -179,7 +189,7 @@ export default async function Home() {
 
         {/* Projects */}
         <section id="work" className="border-t border-line py-20">
-          <SectionTitle kicker="Work" title="Selected projects." />
+          <SectionTitle {...t.work} />
           <div className="grid gap-5 md:grid-cols-2">
             {projects.map((p, i) => {
               const Card = p.url ? "a" : "div";
@@ -208,7 +218,7 @@ export default async function Home() {
                     <p className="text-xs font-medium uppercase tracking-wider text-accent">{p.client}</p>
                     <h3 className="font-display mt-2 text-2xl font-semibold">
                       {p.title}
-                      {p.url && <span className="ml-1 inline-block transition group-hover:translate-x-1">↗</span>}
+                      {p.url && <span className="ms-1 inline-block transition group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1">↗</span>}
                     </h3>
                     <p className="mt-3 flex-1 leading-relaxed text-muted">{p.summary}</p>
                     <ul className="mt-5 flex flex-wrap gap-1.5">
@@ -227,12 +237,12 @@ export default async function Home() {
 
         {/* Contact */}
         <section id="contact" data-reveal className="border-t border-line py-24 text-center">
-          <p className="font-display text-sm font-medium uppercase tracking-[0.2em] text-accent">Contact</p>
+          <p className="font-display text-sm font-medium uppercase tracking-[0.2em] text-accent">{t.contact.kicker}</p>
           <h2 className="font-display mx-auto mt-3 max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
-            Let&apos;s build something together.
+            {t.contact.title}
           </h2>
           <p className="mx-auto mt-4 max-w-md text-muted">
-            Open to frontend roles and interesting projects. The quickest way to reach me is email.
+            {t.contact.text}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a
@@ -240,7 +250,7 @@ export default async function Home() {
               className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-bg transition hover:opacity-90"
             >
               <MailIcon />
-              {profile.email}
+              <span dir="ltr">{profile.email}</span>
             </a>
             {profile.linkedin && (
               <a
@@ -271,7 +281,7 @@ export default async function Home() {
       <footer className="border-t border-line py-8 text-center text-sm text-muted">
         © {new Date().getFullYear()} {profile.name}
         {source === "seed" && process.env.NODE_ENV !== "production" && (
-          <span className="ml-2 rounded bg-accent-soft px-2 py-0.5 text-xs text-accent">sample content</span>
+          <span className="ms-2 rounded bg-accent-soft px-2 py-0.5 text-xs text-accent">sample content</span>
         )}
       </footer>
       <RevealObserver />

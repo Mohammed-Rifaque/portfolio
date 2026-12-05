@@ -7,6 +7,6 @@ export async function POST(req: NextRequest) {
   if (!secret || req.headers.get("x-revalidate-secret") !== secret) {
     return NextResponse.json({ ok: false, message: "Invalid secret" }, { status: 401 });
   }
-  revalidatePath("/", "layout");
+  revalidatePath("/[locale]", "layout");
   return NextResponse.json({ ok: true, revalidatedAt: Date.now() });
 }

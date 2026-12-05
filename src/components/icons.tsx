@@ -54,7 +54,7 @@ export const GitHubIcon = () => (
 );
 
 export const ArrowIcon = () => (
-  <Icon className="h-[1em] w-[1em] shrink-0 transition-transform duration-300 group-hover:translate-x-0.5">
+  <Icon className="h-[1em] w-[1em] shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5">
     <path d="M5 12h14M13 6l6 6-6 6" />
   </Icon>
 );
