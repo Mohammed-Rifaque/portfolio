@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ShimmerImage } from "@/components/ShimmerImage";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getContent } from "@/lib/content";
@@ -110,14 +110,16 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <div className="hero-photo relative mx-auto h-48 w-48 sm:h-60 sm:w-60">
             <div className="hero-photo-back absolute inset-0 rotate-6 rounded-[2rem] bg-accent-soft" />
             {profile.photoUrl ? (
-              <Image
-                src={profile.photoUrl}
-                alt={profile.name}
-                fill
-                priority
-                sizes="240px"
-                className="relative rounded-[2rem] border border-line object-cover"
-              />
+              <span className="absolute inset-0 overflow-hidden rounded-[2rem]">
+                <ShimmerImage
+                  src={profile.photoUrl}
+                  alt={profile.name}
+                  fill
+                  priority
+                  sizes="240px"
+                  className="rounded-[2rem] border border-line object-cover"
+                />
+              </span>
             ) : (
               <div className="font-display relative grid h-full w-full place-items-center rounded-[2rem] border border-line bg-surface text-8xl font-bold text-accent">
                 {initial}

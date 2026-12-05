@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { ShimmerImage } from "@/components/ShimmerImage";
 import { Watermark } from "@/components/Watermark";
 import { useEffect, useRef, useState } from "react";
 
@@ -41,16 +41,14 @@ export function ProjectSlider({ images, title, slideLabel }: { images: string[];
       aria-roledescription={many ? "carousel" : undefined}
     >
       {images.map((src, n) => (
-        <Image
+        <ShimmerImage
           key={src}
           src={src}
           alt={n === 0 ? `${title} screenshot` : ""}
           fill
           sizes="(min-width: 768px) 50vw, 100vw"
-          className={`object-contain transition-[opacity,transform] duration-700 group-hover:scale-[1.02] ${
-            n === i ? "opacity-100" : "opacity-0"
-          }`}
-          priority={false}
+          visible={n === i}
+          className="object-contain transition-[opacity,transform] duration-700 group-hover:scale-[1.02]"
         />
       ))}
       <Watermark />

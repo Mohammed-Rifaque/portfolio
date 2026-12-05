@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Maximize } from "@carbon/icons-react";
-import Image from "next/image";
+import { ShimmerImage } from "@/components/ShimmerImage";
 import { useEffect, useRef, useState } from "react";
 import { Lightbox, type LightboxHandle, type LightboxLabels } from "@/components/Lightbox";
 import { Watermark } from "@/components/Watermark";
@@ -45,14 +45,15 @@ export function ProjectGallery({ images, title, labels }: { images: string[]; ti
     >
       <div className="group relative aspect-[1420/650] overflow-hidden rounded-2xl border border-line bg-surface">
         {images.map((src, n) => (
-          <Image
+          <ShimmerImage
             key={src}
             src={src}
             alt={n === i ? alt(n) : ""}
             fill
             priority={n === 0}
             sizes="(min-width: 1024px) 1024px, 100vw"
-            className={`object-contain transition-opacity duration-700 ${n === i ? "opacity-100" : "opacity-0"}`}
+            visible={n === i}
+            className="object-contain transition-opacity duration-700"
           />
         ))}
         <button
@@ -103,7 +104,7 @@ export function ProjectGallery({ images, title, labels }: { images: string[]; ti
                   n === i ? "border-accent" : "border-transparent opacity-60 hover:opacity-100"
                 }`}
               >
-                <Image src={src} alt="" fill sizes="144px" className="object-cover object-top" />
+                <ShimmerImage src={src} alt="" fill sizes="144px" className="object-cover object-top" />
               </button>
             </li>
           ))}
