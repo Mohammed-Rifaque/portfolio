@@ -413,3 +413,22 @@ button:focus:not(:focus-visible) {
   .voice-bars i { animation: none; transform: scaleY(var(--h, 1)); }
   .speaking-ring::after, .listening-ring::after { animation: none; opacity: 0.8; }
 }
+
+/* Thin top progress bar while switching language */
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 100;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: route-progress 0.9s ease-in-out infinite;
+}
+@keyframes route-progress {
+  from { background-position: -50% 0; }
+  to { background-position: 150% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-progress { animation: none; background: var(--accent); opacity: 0.6; }
+}

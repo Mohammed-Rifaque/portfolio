@@ -1,5 +1,6 @@
 import { Logo } from "@/components/Logo";
 import Link from "next/link";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Profile, Resume } from "@/lib/content";
@@ -55,30 +56,7 @@ export function SiteHeader({
                 labels={{ resume: t.resume, title: t.resumeTitle, pdf: t.pdf, word: t.word, close: t.close }}
               />
             )}
-            <div role="group" aria-label={locale === "ar" ? "اللغة" : "Language"} className="relative flex rounded-full border border-line bg-surface p-0.5 text-xs font-medium" dir="ltr">
-              <span
-                aria-hidden="true"
-                className={`absolute inset-y-0.5 w-[calc(50%-2px)] rounded-full bg-accent transition-transform duration-300 ease-out ${
-                  locale === "ar" ? "translate-x-full" : "translate-x-0"
-                }`}
-              />
-              {(["en", "ar"] as const).map((l) => (
-                <Link
-                  key={l}
-                  href={`/${l}${switchPath}`}
-                  hrefLang={l}
-                  lang={l}
-                  aria-current={l === locale ? "page" : undefined}
-                  aria-label={l === "en" ? "English" : "العربية"}
-                  {...(l !== locale ? { "data-track": "language_switch", "data-track-to": l } : {})}
-                  className={`relative z-10 grid h-7 w-11 place-items-center rounded-full transition-colors ${
-                    l === locale ? "text-bg" : "text-muted hover:text-text"
-                  }`}
-                >
-                  {l === "en" ? "EN" : "عربي"}
-                </Link>
-              ))}
-            </div>
+            <LanguageSwitch locale={locale} switchPath={switchPath} />
             <ThemeToggle label={t.theme} />
           </div>
         </nav>
