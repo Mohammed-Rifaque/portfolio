@@ -678,6 +678,8 @@ export function ChatWidget({
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<() => void>(() => {});
   const abortRef = useRef<{
     ctrl: AbortController;
     reason?: "stop" | "timeout" | "close";
@@ -1014,6 +1016,8 @@ export function ChatWidget({
     buttonRef.current?.focus();
   }
 
+  closeRef.current = close;
+
   function toggle() {
     if (open) close();
     else {
@@ -1097,8 +1101,22 @@ export function ChatWidget({
         buttonRef.current?.focus();
       }
     };
+    // Clicking or tapping anywhere outside the chat closes it (the chat button toggles it itself).
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        panelRef.current?.contains(target) ||
+        buttonRef.current?.contains(target)
+      )
+        return;
+      closeRef.current();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [open]);
 
   const avatar = (size: number, cls: string) =>
@@ -1154,6 +1172,7 @@ export function ChatWidget({
 
       {open && (
         <section
+          ref={panelRef}
           id="chat-panel"
           role="dialog"
           aria-label={t.title}
