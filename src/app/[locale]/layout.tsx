@@ -34,7 +34,8 @@ const kannada = Noto_Sans_Kannada({ variable: "--font-kannada", subsets: ["kanna
 const urdu = Noto_Nastaliq_Urdu({ variable: "--font-urdu", subsets: ["arabic"], weight: ["400", "600", "700"], preload: false });
 const scripts = [devanagari, tamil, malayalam, kannada, urdu].map((f) => f.variable).join(" ");
 
-export const dynamicParams = false;
+// No `dynamicParams = false` here: it would also block page-builder pages and projects added in
+// Contentful after the last build. Unknown languages are rejected below with notFound().
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
