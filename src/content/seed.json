@@ -1,0 +1,209 @@
+{
+  "theme": {
+    "lightBackground": "#f7f6f2",
+    "lightSurface": "#ffffff",
+    "lightText": "#16181d",
+    "lightAccent": "#c2410c",
+    "darkBackground": "#0f1115",
+    "darkSurface": "#171a21",
+    "darkText": "#eceef2",
+    "darkAccent": "#fb923c"
+  },
+  "profile": {
+    "name": "Mohammed Rifaque",
+    "title": "Frontend Engineer",
+    "tagline": "I build fast, bilingual web platforms with React, Next.js and Vue — from headless CMS sites to real-time AI avatar assistants.",
+    "about": "I'm a frontend engineer with 5 years of experience shipping production web applications in React.js, Next.js, Vue (Nuxt) and TypeScript. At Appstation I've been the primary frontend developer on Arabic/English platforms for Qatar Foundation's Education City, the National Archives of Qatar, Qatar Museums and the Supreme Committee — covering headless CMS sites, AI assistants with streaming chat, voice and WebRTC avatars, and data-heavy event and workflow tools. I care about clean component systems, RTL done properly, and shipping things that hold up in production.",
+    "location": "Chennai, India",
+    "email": "cmohammedrifaque22@gmail.com",
+    "linkedin": "https://www.linkedin.com/in/rifaque",
+    "github": "",
+    "photoUrl": "",
+    "resumeUrl": ""
+  },
+  "skillGroups": [
+    {
+      "name": "Languages",
+      "skills": [
+        "JavaScript (ES6+)",
+        "TypeScript",
+        "HTML5",
+        "CSS3",
+        "SCSS"
+      ],
+      "order": 1
+    },
+    {
+      "name": "Frameworks",
+      "skills": [
+        "React.js",
+        "Next.js",
+        "Vue.js 3",
+        "Nuxt 3",
+        "Lit.js"
+      ],
+      "order": 2
+    },
+    {
+      "name": "State",
+      "skills": [
+        "Redux Toolkit",
+        "Context API",
+        "Zustand",
+        "Pinia"
+      ],
+      "order": 3
+    },
+    {
+      "name": "Real-time & AI",
+      "skills": [
+        "WebSockets",
+        "WebRTC",
+        "Streaming (SSE)",
+        "STT / TTS",
+        "Avatar UI"
+      ],
+      "order": 4
+    },
+    {
+      "name": "CMS & Cloud",
+      "skills": [
+        "Contentful",
+        "Redis",
+        "Docker",
+        "Azure DevOps",
+        "Azure Key Vault"
+      ],
+      "order": 5
+    },
+    {
+      "name": "Styling",
+      "skills": [
+        "Tailwind CSS",
+        "shadcn / Radix",
+        "Bootstrap",
+        "Material UI"
+      ],
+      "order": 6
+    },
+    {
+      "name": "Testing",
+      "skills": [
+        "Jest",
+        "React Testing Library"
+      ],
+      "order": 7
+    },
+    {
+      "name": "Data & i18n",
+      "skills": [
+        "FullCalendar",
+        "Chart.js",
+        "ApexCharts",
+        "D3.js",
+        "i18next",
+        "next-intl",
+        "Arabic / RTL"
+      ],
+      "order": 8
+    }
+  ],
+  "experiences": [
+    {
+      "role": "Software Developer",
+      "company": "Appstation Pvt. Ltd.",
+      "location": "Trivandrum, India",
+      "period": "Feb 2025 – Present",
+      "highlights": [
+        "Led frontend development of Education City's (Qatar Foundation) bilingual Next.js and Contentful website rebuild, around 1,300 Arabic and English pages.",
+        "Built Education City's CMS component library, search and filtering, authentication and payment flows, analytics and SEO, and its Azure DevOps CI/CD pipelines.",
+        "Built the National Archives of Qatar AI assistant for web and kiosk: streaming chat, real-time voice over WebSocket, and a WebRTC talking avatar.",
+        "Built accounts, personal collections, games and object comparison for the Qatar Museums Digital Collection in Nuxt 3, Vue 3 and Pinia.",
+        "Led frontend for the Supreme Committee's event Data Collection System: drag-and-drop form builder, approval workflows, dashboards and permission-based access."
+      ],
+      "order": 1
+    },
+    {
+      "role": "Software Engineer",
+      "company": "Trenser Technology Solutions",
+      "location": "Trivandrum, India",
+      "period": "Jan 2024 – Feb 2025",
+      "highlights": [
+        "Built modular component libraries and shared design tokens, reducing feature turnaround by ~20%.",
+        "Shrank production bundle size by 35% and cut unnecessary re-renders by 40%.",
+        "Built D3.js and Chart.js dashboards backed by Redux and Zustand stores for high-frequency data."
+      ],
+      "order": 2
+    },
+    {
+      "role": "Software Engineer",
+      "company": "Colan Infotech Pvt. Ltd.",
+      "location": "Chennai, India",
+      "period": "Sep 2021 – Dec 2023",
+      "highlights": [
+        "Built responsive, cross-browser interfaces with React.js, JavaScript, and SCSS.",
+        "Centralized state with Redux, cutting duplicate code patterns by 30%.",
+        "Audited and fixed UI to meet WCAG accessibility standards."
+      ],
+      "order": 3
+    }
+  ],
+  "projects": [
+    {
+      "title": "Education City Website",
+      "client": "Qatar Foundation · Education City",
+      "summary": "A bilingual rebuild of educationcity.qa on Next.js 16 and Contentful: about 1,300 Arabic and English pages assembled from ~38 CMS module types, with search, bookings, memberships with Apple Pay and Google Pay, and a Redis-backed cache. I was the primary frontend developer, from the module library to the production pipeline.",
+      "tags": [
+        "Next.js",
+        "Contentful",
+        "Redis",
+        "next-intl"
+      ],
+      "url": "https://www.educationcity.qa",
+      "imageUrl": "",
+      "order": 1
+    },
+    {
+      "title": "Wāthīq AI Assistant",
+      "client": "National Archives of Qatar",
+      "summary": "An Arabic-first AI assistant for the web and for kiosks. I built the streaming chat, real-time voice input and output over WebSocket, and the WebRTC talking avatar, with an idle timer that frees the avatar session when nobody is using it.",
+      "tags": [
+        "React",
+        "WebRTC",
+        "WebSocket",
+        "Streaming"
+      ],
+      "url": "",
+      "imageUrl": "",
+      "order": 2
+    },
+    {
+      "title": "Digital Collection",
+      "client": "Qatar Museums",
+      "summary": "A bilingual platform for exploring Qatar Museums' collection. I built user accounts, personal collections, a games module (quiz, scavenger hunt, guess-the-object), side-by-side object comparison with synchronized zoom, and timeline features.",
+      "tags": [
+        "Nuxt 3",
+        "Vue 3",
+        "Pinia",
+        "i18n"
+      ],
+      "url": "",
+      "imageUrl": "",
+      "order": 3
+    },
+    {
+      "title": "National Events Calendar Suite",
+      "client": "Supreme Committee, Qatar",
+      "summary": "Four connected apps for planning Qatar's national events. I led the Data Collection System — drag-and-drop form builder, multi-step approval workflow and access control — and built the calendar views and task management app, then merged the apps into one monorepo.",
+      "tags": [
+        "React 19",
+        "Redux Toolkit",
+        "FullCalendar",
+        "RTL"
+      ],
+      "url": "",
+      "imageUrl": "",
+      "order": 4
+    }
+  ]
+}
