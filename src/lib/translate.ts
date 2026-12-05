@@ -107,6 +107,38 @@ ${JSON.stringify(strings)}`;
 // Several pages render at once during a build; share one in-flight request per language.
 const inflight = new Map<string, Promise<string[]>>();
 
+/** English → translated text for every string on the site in one language (for saving into the CMS). */
+export async function translationMap(content: PortfolioContent, locale: Locale, overrides: Overrides = {}) {
+  const strings = collect(content);
+  const out = await localize(content, locale, overrides);
+  const translated = collect(out);
+  // collect() walks both in the same order; dedupe can shift indexes, so map by walking fields again.
+  const map: Record<string, string> = {};
+  const pairs: [string | undefined, string | undefined][] = [];
+  const p = (a?: string, b?: string) => pairs.push([a, b]);
+  p(content.profile.title, out.profile.title);
+  p(content.profile.tagline, out.profile.tagline);
+  p(content.profile.about, out.profile.about);
+  p(content.profile.location, out.profile.location);
+  content.skillGroups.forEach((g, i) => p(g.name, out.skillGroups[i]?.name));
+  content.experiences.forEach((e, i) => {
+    const o = out.experiences[i];
+    p(e.role, o?.role);
+    p(e.location, o?.location);
+    p(e.period, o?.period);
+    e.highlights.forEach((h, j) => p(h, o?.highlights[j]));
+  });
+  content.projects.forEach((pr, i) => {
+    const o = out.projects[i];
+    p(pr.client, o?.client);
+    p(pr.summary, o?.summary);
+    p(pr.details, o?.details);
+  });
+  content.resumes.forEach((r, i) => p(r.title, out.resumes[i]?.title));
+  for (const [en, tr] of pairs) if (en && tr && en.trim()) map[en] = tr;
+  return { total: strings.length, translated: translated.filter((t, i) => t !== strings[i]).length, map };
+}
+
 export async function localize(content: PortfolioContent, locale: Locale, overrides: Overrides = {}): Promise<PortfolioContent> {
   const strings = collect(content);
   if (!strings.length) return content;
