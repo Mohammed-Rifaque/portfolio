@@ -86,7 +86,7 @@ export type Module =
       address: string;
       zoom: number;
     }
-  | { type: "contact"; id: string; heading: string; text: string };
+  | { type: "contact"; id: string; heading: string; text: string; showForm: boolean; formId: string };
 
 export type ModuleType = Module["type"];
 
@@ -248,7 +248,14 @@ function toModule(e: Entry<EntrySkeletonType>): Module | null {
       };
     }
     case "moduleContact":
-      return { type: "contact", id, heading, text: str(x.text) };
+      return {
+        type: "contact",
+        id,
+        heading,
+        text: str(x.text),
+        showForm: x.showForm !== false,
+        formId: str(((x.form as Entry<EntrySkeletonType> | undefined)?.fields as Fields | undefined)?.formId) || "contact",
+      };
     default:
       // Unknown or unpublished module type: skipped safely (the page still renders).
       if (process.env.NODE_ENV !== "production")

@@ -83,5 +83,32 @@
   "offline": {
     "off": "You're offline. Showing the last saved version of this page.",
     "back": "Back online"
+  },
+  "form": {
+    "title": "Send me a message",
+    "name": "Your name",
+    "email": "Your email",
+    "message": "Message",
+    "placeholder": "What would you like to talk about?",
+    "send": "Send message",
+    "sending": "Sending…",
+    "sent": "Thanks! Your message has been sent. I'll reply by email soon.",
+    "errors": {
+      "name": "Please enter your name.",
+      "email": "Please enter a valid email address.",
+      "message": "Please write at least a few words (10+ characters).",
+      "rate_limited": "You've sent several messages already. Please try again later.",
+      "captcha": "The spam check failed. Please try again, or email me directly.",
+      "offline": "You're offline. Please reconnect and try again.",
+      "generic": "Something went wrong. Please try again, or email me directly.",
+      "required": "This field is required.",
+      "phone": "Please enter a valid phone number.",
+      "url": "Please enter a full link starting with https://.",
+      "too_short": "Please write at least {n} characters.",
+      "option": "Please choose one of the options."
+    },
+    "privacy": "Your details, approximate location and IP address are only used to reply to you and to prevent spam.",
+    "recaptcha": "Protected by reCAPTCHA. Google's Privacy Policy and Terms apply.",
+    "choose": "Choose…"
   }
 }

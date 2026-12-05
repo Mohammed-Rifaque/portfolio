@@ -9,6 +9,10 @@ const LABEL: Record<string, string> = {
   "user.invite": "Gave access",
   "user.role_change": "Changed role",
   "user.remove": "Removed access",
+  "message.read": "Marked a message read",
+  "message.new": "Marked a message unread",
+  "message.archived": "Archived a message",
+  "message.delete": "Deleted a message",
 };
 
 type Row = { ts: string; actor: string; action: string; target: string | null; details: Record<string, string> };

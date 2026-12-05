@@ -4,13 +4,25 @@ import { requireUser, signOut } from "@/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { can, ROLE_INFO } from "@/lib/rbac";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // Unread contact-form messages, shown as a badge on "Messages".
+  let unread = 0;
+  if (can(user.role, "analytics:view")) {
+    try {
+      const sql = await db();
+      if (sql) unread = Number((await sql`SELECT COUNT(*)::int AS n FROM messages WHERE status = 'new'`)[0]?.n ?? 0);
+    } catch {
+      /* table not created yet */
+    }
+  }
   const links = [
     { href: "/admin", label: "Overview", show: can(user.role, "analytics:view") },
+    { href: "/admin/messages", label: unread ? `Messages (${unread})` : "Messages", show: can(user.role, "analytics:view") },
     { href: "/admin/activity", label: "Activity log", show: can(user.role, "activity:view") },
     { href: "/admin/users", label: "Users & roles", show: can(user.role, "users:manage") },
   ].filter((l) => l.show);

@@ -25,6 +25,21 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ NOT NULL DEFAULT now(), actor TEXT NOT NULL,
     action TEXT NOT NULL, target TEXT, details JSONB NOT NULL DEFAULT '{}'::jsonb)`;
   await sql`CREATE INDEX IF NOT EXISTS audit_ts_idx ON audit_log (ts DESC)`;
+  // Contact form messages, shown in the dashboard inbox.
+  await sql`CREATE TABLE IF NOT EXISTS messages (
+    id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ NOT NULL DEFAULT now(),
+    name TEXT NOT NULL, email TEXT NOT NULL, message TEXT NOT NULL,
+    locale TEXT, page TEXT, country TEXT, city TEXT,
+    score REAL, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','read','archived')))`;
+  await sql`CREATE INDEX IF NOT EXISTS messages_ts_idx ON messages (ts DESC)`;
+  // Extra details for spam handling (contact-form senders only; page visitors stay anonymous).
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS ip TEXT`;
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS region TEXT`;
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS device TEXT`;
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS browser TEXT`;
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS referrer TEXT`;
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS form_id TEXT`;
+  await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS data JSONB NOT NULL DEFAULT '[]'::jsonb`;
   const owner = process.env.OWNER_EMAIL?.toLowerCase();
   if (owner) {
     await sql`INSERT INTO users (email, role, invited_by) VALUES (${owner}, 'owner', 'setup')

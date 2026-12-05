@@ -16,6 +16,8 @@ import { ClickTracker } from "@/components/ClickTracker";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ShareButton } from "@/components/ShareButton";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ContactForm } from "@/components/ContactForm";
+import { getForm } from "@/lib/forms";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
@@ -34,7 +36,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = ui[locale];
-  const { profile, skillGroups, experiences, projects, resumes, preview } = await getContent(locale);
+  const [{ profile, skillGroups, experiences, projects, resumes, preview }, contactForm] = await Promise.all([getContent(locale), getForm("contact", locale)]);
   const initial = profile.name.trim().charAt(0).toUpperCase() || "R";
 
   return (
@@ -329,6 +331,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               </a>
             )}
           </div>
+          {/* Form fields come from Contentful (Form "contact"). */}
+          <ContactForm locale={locale} form={contactForm} labels={t.form} />
         </section>
       </main>
 

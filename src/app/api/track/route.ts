@@ -17,6 +17,7 @@ const TYPES = new Set([
   "chat_open",
   "chat_message",
   "chat_voice",
+  "contact_submit",
 ]);
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse|vercel-screenshot|facebookexternalhit|whatsapp/i;
 

@@ -12,10 +12,11 @@ import {
   Space_Grotesk,
 } from "next/font/google";
 import { getContent, themeCss } from "@/lib/content";
-import { LOCALE_INFO, LOCALES, dir, isLocale } from "@/lib/i18n";
+import { LOCALE_INFO, LOCALES, dir, isLocale, ui } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { ChatWidget } from "@/components/ChatWidget";
+import { Toaster } from "@/components/Toaster";
 import "../globals.css";
 
 const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
@@ -89,6 +90,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
       <body className={`${body.variable} ${display.variable} ${arabic.variable} ${scripts} font-sans antialiased`}>
         {children}
         <OfflineSupport locale={locale} />
+        <Toaster closeLabel={ui[locale].close} />
         {/* Live only once a Gemini key is configured; always shown in local development (it explains if the key is missing). */}
         {(process.env.GEMINI_API_KEY || process.env.NODE_ENV === "development") && <ChatWidget locale={locale} name={profile.name} photoUrl="/chat-avatar.webp" />}
       </body>

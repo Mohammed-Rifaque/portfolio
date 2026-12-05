@@ -7,6 +7,8 @@ import {
   MailIcon,
 } from "@/components/icons";
 import { CarbonIcon } from "@/components/CarbonIcon";
+import { ContactForm } from "@/components/ContactForm";
+import { getForm } from "@/lib/forms";
 import { ProjectGallery } from "@/components/ProjectGallery";
 import { ProjectSlider } from "@/components/ProjectSlider";
 import { QuickPreview } from "@/components/QuickPreview";
@@ -720,9 +722,10 @@ function MapModule({ m, ctx }: Props<"map">) {
   );
 }
 
-function Contact({ m, ctx }: Props<"contact">) {
+async function Contact({ m, ctx }: Props<"contact">) {
   const p = ctx.content.profile;
   const t = ui[ctx.locale];
+  const form = m.showForm ? await getForm(m.formId, ctx.locale) : null;
   return (
     <section
       id={`m-${m.id}`}
@@ -774,6 +777,7 @@ function Contact({ m, ctx }: Props<"contact">) {
           </a>
         )}
       </div>
+      {form && <ContactForm locale={ctx.locale} form={form} labels={t.form} />}
     </section>
   );
 }

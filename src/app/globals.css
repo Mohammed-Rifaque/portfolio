@@ -455,3 +455,7 @@ button:focus:not(:focus-visible) {
 }
 .lang-menu { transform-origin: top right; animation: chat-in 0.16s ease-out; }
 [dir="rtl"] .lang-menu { transform-origin: top left; }
+.toast { animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+.grecaptcha-badge { visibility: hidden; } /* we show the required reCAPTCHA notice under the form instead */
