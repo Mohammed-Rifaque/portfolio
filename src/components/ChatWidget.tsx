@@ -81,6 +81,9 @@ const T = {
     voiceOn: "Read replies aloud",
     voiceOff: "Stop reading replies aloud",
     speaking: "Speaking…",
+    voiceLang: "Voice input language",
+    listen: "Listen",
+    stopListen: "Stop",
     mic_errors: {
       denied: "Microphone access was blocked. You can type instead.",
       "no-speech": "I didn't hear anything. Tap the mic and try again.",
@@ -126,6 +129,9 @@ const T = {
     voiceOn: "قراءة الردود بصوت عالٍ",
     voiceOff: "إيقاف قراءة الردود",
     speaking: "يتحدث…",
+    voiceLang: "لغة الإدخال الصوتي",
+    listen: "استمع",
+    stopListen: "إيقاف",
     mic_errors: {
       denied: "تم حظر الوصول إلى الميكروفون. يمكنك الكتابة بدلًا من ذلك.",
       "no-speech": "لم أسمع شيئًا. اضغط على الميكروفون وحاول مجددًا.",
@@ -166,9 +172,6 @@ const subscribeOnline = (cb: () => void) => {
   };
 };
 const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
-/** Mic language: Arabic page → Arabic; otherwise the visitor's own browser language (so any language works). */
-const listenLang = (l: Locale) =>
-  l === "ar" ? "ar-SA" : typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-US";
 
 /** Best-guess language of a reply from its script, so read-aloud picks a matching voice. */
 const SCRIPTS: [RegExp, string][] = [
@@ -187,7 +190,21 @@ const SCRIPTS: [RegExp, string][] = [
   [/[\u0E00-\u0E7F]/, "th"],
   [/[\u0590-\u05FF]/, "he"],
 ];
+/** Languages offered for voice input (speech recognition can't auto-detect, so the visitor picks). */
+const VOICE_LANGS = [
+  { code: "en-US", label: "English" },
+  { code: "ar-SA", label: "العربية" },
+  { code: "hi-IN", label: "हिन्दी" },
+  { code: "ur-PK", label: "اردو" },
+  { code: "ta-IN", label: "தமிழ்" },
+  { code: "ml-IN", label: "മലയാളം" },
+  { code: "kn-IN", label: "ಕನ್ನಡ" },
+] as const;
+const VOICE_LANG_KEY = "rifaq-ai-voice-lang";
+
 function replyLang(text: string, l: Locale) {
+  // Urdu shares the Arabic script; these letters only appear in Urdu (ٹ ڈ ڑ ں ھ ہ ے).
+  if ((text.match(/[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/g)?.length ?? 0) >= 2) return "ur";
   const sample = text.replace(/https?:\/\/\S+/g, "").slice(0, 400);
   for (const [re, code] of SCRIPTS) if ((sample.match(new RegExp(re, "g"))?.length ?? 0) > 8) return code;
   // Latin script: the visitor's browser language if it's a Latin one they likely wrote in, else English.
@@ -367,6 +384,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
   const [notice, setNotice] = useState("");
   const [listening, setListening] = useState(false);
   const [voice, setVoice] = useState(false);
+  const [micLang, setMicLang] = useState<string>(locale === "ar" ? "ar-SA" : "en-US");
   const [speaking, setSpeaking] = useState(false);
   const levelRef = useRef<HTMLDivElement>(null);
   useMicLevel(listening, levelRef);
@@ -386,8 +404,20 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     const stored = loadStored();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from storage after hydration
     if (stored.length) setMsgs(stored);
+    try {
+      const saved = localStorage.getItem(VOICE_LANG_KEY);
+      if (saved && VOICE_LANGS.some((v) => v.code === saved)) setMicLang(saved);
+      else if (locale !== "ar") {
+        // Default to the visitor's browser language when it's one we offer (e.g. hi-IN, ta-IN).
+        const nav = navigator.language?.slice(0, 2);
+        const match = VOICE_LANGS.find((v) => v.code.startsWith(nav + "-"));
+        if (match) setMicLang(match.code);
+      }
+    } catch {
+      /* storage blocked: keep the default */
+    }
     setHydrated(true);
-  }, []);
+  }, [locale]);
   useEffect(() => {
     // Don't persist an empty placeholder for an answer still streaming.
     if (hydrated) saveStored(msgs.filter((m) => m.text));
@@ -473,7 +503,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     }
   }
 
-  async function ask(question: string, base: Msg[] = msgs) {
+  async function ask(question: string, base: Msg[] = msgs, opts: { speak?: boolean } = {}) {
     const q = question.trim().slice(0, MAX_INPUT);
     if (!q || busy) return;
     if (!navigator.onLine) {
@@ -541,7 +571,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
       const final: Status = status === "cut" ? "cut" : status === "blocked" ? "blocked" : status === "interrupted" ? "interrupted" : "ok";
       show(final);
       if (final === "interrupted") setError({ text: t.interrupted, retry: q });
-      if (voice && final !== "interrupted") speak(text);
+      if ((voice || opts.speak) && final !== "interrupted") speak(text);
     } catch (e) {
       const reason = job.reason;
       const code: ErrCode =
@@ -567,7 +597,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
         setError({ text: t.errors[code], retry: q });
       } else {
         setMsgs(history.slice(0, -1)); // drop the question so Retry re-asks it cleanly
-        setError({ text: t.errors[code], retry: code === "too_long" || code === "blocked" ? undefined : q });
+        setError({ text: t.errors[code], retry: code === "too_long" || code === "blocked" || code === "unavailable" ? undefined : q });
         if (code === "too_long" || code === "blocked") setInput(q);
       }
     } finally {
@@ -625,7 +655,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
       setError({ text: t.mic_errors.generic });
       return;
     }
-    rec.lang = listenLang(locale);
+    rec.lang = micLang;
     rec.interimResults = true;
     rec.continuous = false;
     let finalText = "";
@@ -656,7 +686,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
       recRef.current = null;
       if (!failed && finalText.trim()) {
         track("chat_voice", { kind: "stt" });
-        ask(finalText);
+        ask(finalText, msgs, { speak: true }); // asked by voice → answer by voice
       }
     };
     recRef.current = rec;
@@ -802,6 +832,22 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                       <>
                         <Rich text={m.text} />
                         {m.status === "cut" && <p className="mt-2 text-xs italic text-muted">{t.cut}</p>}
+                        {canSpeak && !(busy && i === msgs.length - 1) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (speaking) stopVoice();
+                              else {
+                                track("chat_voice", { kind: "tts_play" });
+                                speak(m.text);
+                              }
+                            }}
+                            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition hover:border-accent hover:text-accent"
+                          >
+                            {speaking ? <VoiceBars className="voice-bars-sm" /> : <VolumeUp aria-hidden="true" className="h-3.5 w-3.5" />}
+                            {speaking ? t.stopListen : t.listen}
+                          </button>
+                        )}
                         {m.status === "interrupted" && <p className="mt-2 text-xs italic text-muted">…</p>}
                       </>
                     ) : (
@@ -923,15 +969,45 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                 </button>
               )}
             </div>
-            <p className="mt-2 text-center text-[11px] text-muted">
-              {left <= 100 ? (
-                <span id="chat-left" aria-live="polite">
-                  {t.left(left)}
-                </span>
-              ) : (
-                t.note
+            <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
+              {canListen && (
+                <>
+                  <label htmlFor="chat-voice-lang" className="sr-only">
+                    {t.voiceLang}
+                  </label>
+                  <select
+                    id="chat-voice-lang"
+                    value={micLang}
+                    title={t.voiceLang}
+                    disabled={listening}
+                    onChange={(e) => {
+                      setMicLang(e.target.value);
+                      try {
+                        localStorage.setItem(VOICE_LANG_KEY, e.target.value);
+                      } catch {
+                        /* not remembered, still used for this visit */
+                      }
+                    }}
+                    className="max-w-[7.5rem] shrink-0 rounded-md border border-line bg-bg px-1.5 py-0.5 text-[11px] text-text"
+                  >
+                    {VOICE_LANGS.map((v) => (
+                      <option key={v.code} value={v.code} lang={v.code.slice(0, 2)}>
+                        🎙 {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </>
               )}
-            </p>
+              <p className="min-w-0 flex-1 text-center">
+                {left <= 100 ? (
+                  <span id="chat-left" aria-live="polite">
+                    {t.left(left)}
+                  </span>
+                ) : (
+                  t.note
+                )}
+              </p>
+            </div>
           </form>
         </section>
       )}
