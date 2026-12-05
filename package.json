@@ -7,14 +7,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "cms:setup": "node --env-file=.env.local scripts/setup-contentful.mjs"
+    "cms:setup": "node --env-file=.env.local scripts/setup-contentful.mjs",
+    "db:migrate": "node --env-file=.env.local scripts/db-migrate.mjs"
   },
   "dependencies": {
+    "@carbon/icons-react": "^11.92.0",
+    "@neondatabase/serverless": "^1.2.0",
     "@next/third-parties": "^16.4.6",
     "contentful": "^11.7.0",
     "next": "^16.4.6",
+    "next-auth": "^5.0.0-beta.32",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "recharts": "^3.10.0",
     "server-only": "^0.0.1",
     "simple-icons": "^16.38.0"
   },

@@ -1,17 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Close, Download } from "@carbon/icons-react";
 import { ResumeIcon } from "@/components/icons";
 import { track } from "@/lib/track";
 
 type Resume = { title: string; pdfUrl: string; docxUrl: string };
 type Labels = { resume: string; close: string; pdf: string; word: string; title: string };
 
-const DownloadIcon = () => (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 20h14" />
-  </svg>
-);
+const DownloadIcon = () => <Download aria-hidden="true" className="h-4 w-4" />;
 
 /**
  * Resume button that opens the PDF in an in-page viewer on desktop, with tabs when
@@ -108,9 +105,7 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
                 aria-label={labels.close}
                 className="grid h-9 w-9 place-items-center rounded-full border border-line text-muted transition hover:border-accent hover:text-accent"
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6 6 18" />
-                </svg>
+                <Close aria-hidden="true" className="h-4 w-4" />
               </button>
             </div>
           </div>

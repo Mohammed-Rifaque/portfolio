@@ -20,7 +20,7 @@ export type Profile = {
   gtmId: string;
 };
 export type Resume = { title: string; pdfUrl: string; docxUrl: string; isDefault: boolean; order: number };
-export type SkillGroup = { name: string; skills: string[]; order: number };
+export type SkillGroup = { name: string; icon: string; skills: string[]; order: number };
 export type Experience = {
   role: string;
   company: string;
@@ -178,7 +178,7 @@ export const getContent = cache(async (locale: Locale = "en"): Promise<Portfolio
       return legacy ? [{ title: "", pdfUrl: legacy, docxUrl: "", isDefault: true, order: 1 }] : [];
     })(),
     skillGroups: skills.items
-      .map((e) => ({ name: str(f(e).name), skills: list(f(e).skills), order: num(f(e).order) }))
+      .map((e) => ({ name: str(f(e).name), icon: str(f(e).icon), skills: list(f(e).skills), order: num(f(e).order) }))
       .sort(byOrder),
     experiences: experiences.items
       .map((e) => {

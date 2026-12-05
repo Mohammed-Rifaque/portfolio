@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { Inter, Space_Grotesk } from "next/font/google";
+import "../globals.css";
+
+const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
+const display = Space_Grotesk({ variable: "--font-latin-display", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: { default: "Dashboard", template: "%s · Portfolio admin" },
+  robots: { index: false, follow: false },
+};
+
+const themeScript = `(function(){document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(!t){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()`;
+
+/** Separate root layout for /admin: English only, never indexed, no public-site tracking. */
+export default function AdminRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className={`${body.variable} ${display.variable} font-sans antialiased`}>{children}</body>
+    </html>
+  );
+}

@@ -31,7 +31,8 @@
         "CSS3",
         "SCSS"
       ],
-      "order": 1
+      "order": 1,
+      "icon": "Code"
     },
     {
       "name": "Frameworks",
@@ -42,7 +43,8 @@
         "Nuxt 3",
         "Lit.js"
       ],
-      "order": 2
+      "order": 2,
+      "icon": "Code"
     },
     {
       "name": "State",
@@ -52,7 +54,8 @@
         "Zustand",
         "Pinia"
       ],
-      "order": 3
+      "order": 3,
+      "icon": "Code"
     },
     {
       "name": "Real-time & AI",
@@ -63,7 +66,8 @@
         "STT / TTS",
         "Avatar UI"
       ],
-      "order": 4
+      "order": 4,
+      "icon": "Code"
     },
     {
       "name": "CMS & Cloud",
@@ -74,7 +78,8 @@
         "Azure DevOps",
         "Azure Key Vault"
       ],
-      "order": 5
+      "order": 5,
+      "icon": "Code"
     },
     {
       "name": "Styling",
@@ -84,7 +89,8 @@
         "Bootstrap",
         "Material UI"
       ],
-      "order": 6
+      "order": 6,
+      "icon": "Code"
     },
     {
       "name": "Testing",
@@ -92,7 +98,8 @@
         "Jest",
         "React Testing Library"
       ],
-      "order": 7
+      "order": 7,
+      "icon": "Code"
     },
     {
       "name": "Data & i18n",
@@ -105,7 +112,8 @@
         "next-intl",
         "Arabic / RTL"
       ],
-      "order": 8
+      "order": 8,
+      "icon": "Code"
     }
   ],
   "experiences": [

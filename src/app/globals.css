@@ -239,3 +239,41 @@ body {
     transition: none;
   }
 }
+
+/* Dashboard chart series (validated for colour-blind separation in both modes) */
+:root {
+  --series-1: #257de0;
+  --series-2: #00b894;
+}
+:root[data-theme="dark"] {
+  --series-1: #338ced;
+  --series-2: #00a888;
+}
+
+/* Tools marquee: seamless loop (content is duplicated, so -50% lands on an identical frame) */
+.marquee {
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee-row {
+  animation: marquee 45s linear infinite;
+}
+.marquee-reverse {
+  animation-direction: reverse;
+  animation-duration: 55s;
+}
+.marquee:hover .marquee-row {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-row {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+}

@@ -8,6 +8,9 @@ import { Logo } from "@/components/Logo";
 import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, WorkIcon } from "@/components/icons";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { TechIcon } from "@/components/TechIcon";
+import { CarbonIcon } from "@/components/CarbonIcon";
+import { ToolsMarquee } from "@/components/ToolsMarquee";
+import { HeroCanvas } from "@/components/HeroCanvas";
 import { ClickTracker } from "@/components/ClickTracker";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
@@ -82,7 +85,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
       <main id="top" className="mx-auto max-w-5xl px-4 sm:px-6">
         {/* Hero */}
-        <section className="grid items-center gap-10 py-20 sm:py-28 md:grid-cols-[1fr_auto]">
+        <section className="relative isolate grid items-center gap-10 py-20 sm:py-28 md:grid-cols-[1fr_auto]">
+          <HeroCanvas />
           <div>
             <p className="hero-in inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-muted">
               <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-accent" />
@@ -134,6 +138,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           </div>
         </section>
 
+        <ToolsMarquee tools={skillGroups.flatMap((g) => g.skills)} label={t.toolsLabel} />
+
         {/* About */}
         <section id="about" className="border-t border-line py-20">
           <SectionTitle {...t.about} />
@@ -151,7 +157,12 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 style={{ "--d": `${(i % 4) * 70}ms` } as React.CSSProperties}
                 className="lift rounded-2xl border border-line bg-surface p-5 hover:border-accent"
               >
-                <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-muted">{g.name}</h3>
+                <h3 className="font-display flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted">
+                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent-soft text-accent">
+                    <CarbonIcon name={g.icon} />
+                  </span>
+                  {g.name}
+                </h3>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {g.skills.map((s) => (
                     <li key={s} className="inline-flex items-center gap-1.5 rounded-md bg-bg px-2 py-1 text-sm">

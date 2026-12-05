@@ -8,6 +8,11 @@ import { track } from "@/lib/track";
  * plus data-track-* attributes as parameters (e.g. data-track-label="LinkedIn").
  */
 export function ClickTracker() {
+  // One page view per load (GTM records its own page views for GA4 separately).
+  useEffect(() => {
+    track("page_view");
+  }, []);
+
   useEffect(() => {
     function onClick(e: MouseEvent) {
       const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-track]");
