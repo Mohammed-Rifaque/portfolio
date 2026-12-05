@@ -2,6 +2,7 @@ import Image from "next/image";
 import { getContent } from "@/lib/content";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { RevealObserver } from "@/components/RevealObserver";
+import { Logo } from "@/components/Logo";
 
 // Re-fetch from Contentful at most once an hour; /api/revalidate refreshes instantly on publish.
 export const revalidate = 3600;
@@ -39,9 +40,8 @@ export default async function Home() {
       )}
       <header className="sticky top-0 z-20 border-b border-line/70 bg-bg/80 backdrop-blur">
         <nav className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <a href="#top" className="font-display text-lg font-bold" aria-label="Back to top">
-            {profile.name.split(" ")[0]}
-            <span className="text-accent">.</span>
+          <a href="#top" aria-label={`${profile.name}, back to top`}>
+            <Logo name={profile.name} />
           </a>
           <div className="flex items-center gap-1 sm:gap-2">
             <ul className="hidden items-center gap-1 md:flex">

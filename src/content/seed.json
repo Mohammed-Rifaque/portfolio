@@ -1,13 +1,13 @@
 {
   "theme": {
-    "lightBackground": "#f7f6f2",
+    "lightBackground": "#f8f9fb",
     "lightSurface": "#ffffff",
-    "lightText": "#16181d",
-    "lightAccent": "#c2410c",
-    "darkBackground": "#0f1115",
-    "darkSurface": "#171a21",
-    "darkText": "#eceef2",
-    "darkAccent": "#fb923c"
+    "lightText": "#111827",
+    "lightAccent": "#3b5bdb",
+    "darkBackground": "#0c0f15",
+    "darkSurface": "#141923",
+    "darkText": "#e6e9ef",
+    "darkAccent": "#8ea2f8"
   },
   "profile": {
     "name": "Mohammed Rifaque",

@@ -8,17 +8,17 @@
   are derived from the base colours, so editors only pick 4 colours per mode.
 */
 :root {
-  --bg: #f7f6f2;
+  --bg: #f8f9fb;
   --surface: #ffffff;
-  --text: #16181d;
-  --accent: #c2410c;
+  --text: #111827;
+  --accent: #3b5bdb;
 }
 
 :root[data-theme="dark"] {
-  --bg: #0f1115;
-  --surface: #171a21;
-  --text: #eceef2;
-  --accent: #fb923c;
+  --bg: #0c0f15;
+  --surface: #141923;
+  --text: #e6e9ef;
+  --accent: #8ea2f8;
 }
 
 :root {
