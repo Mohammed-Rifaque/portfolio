@@ -5,15 +5,11 @@ import type { Profile } from "@/lib/content";
 import { ui, type Locale } from "@/lib/i18n";
 
 const sections = ["about", "skills", "experience", "work", "contact"] as const;
-const TEXT = {
-  en: { built: "Built with Next.js, Contentful and Tailwind CSS", top: "Back to top", rights: "All rights reserved." },
-  ar: { built: "صُمّم باستخدام Next.js وContentful وTailwind CSS", top: "العودة إلى الأعلى", rights: "جميع الحقوق محفوظة." },
-};
 
 /** Shared footer: quick links, contact icons, back to top. */
 export function SiteFooter({ locale, profile, base = "" }: { locale: Locale; profile: Profile; base?: string }) {
   const t = ui[locale];
-  const f = TEXT[locale];
+  const f = t.footer;
   const social = [
     profile.email && { href: `mailto:${profile.email}`, label: "Email", Icon: Email, track: "email_footer" },
     profile.linkedin && { href: profile.linkedin, label: "LinkedIn", Icon: LogoLinkedin, track: "linkedin_footer" },

@@ -1,0 +1,87 @@
+{
+  "nav": {
+    "about": "About",
+    "skills": "Skills",
+    "experience": "Experience",
+    "work": "Work",
+    "contact": "Contact"
+  },
+  "resume": "Resume",
+  "resumeTitle": "Mohammed Rifaque — Resume",
+  "pdf": "PDF",
+  "word": "Word",
+  "close": "Close",
+  "viewWork": "View work",
+  "getInTouch": "Get in touch",
+  "about": {
+    "kicker": "About",
+    "title": "A bit about me."
+  },
+  "skills": {
+    "kicker": "Skills",
+    "title": "Tools I work with."
+  },
+  "experience": {
+    "kicker": "Experience",
+    "title": "Where I've worked."
+  },
+  "work": {
+    "kicker": "Work",
+    "title": "Selected projects."
+  },
+  "contact": {
+    "kicker": "Contact",
+    "title": "Let's build something together.",
+    "text": "Open to frontend roles and interesting projects. The quickest way to reach me is email."
+  },
+  "preview": "Preview mode: showing unpublished drafts",
+  "exitPreview": "Exit preview",
+  "backToTop": "back to top",
+  "switchTo": "العربية",
+  "switchLabel": "اقرأ هذه الصفحة بالعربية",
+  "theme": "Toggle colour theme",
+  "toolsLabel": "Tools and technologies I use",
+  "slide": "Show image",
+  "preview_": "Quick preview",
+  "share": "Share",
+  "copied": "Link copied",
+  "skip": "Skip to content",
+  "backToWork": "All projects",
+  "visitSite": "Visit live site",
+  "builtWith": "Built with",
+  "gallery": "Screenshots",
+  "myRole": "What I did",
+  "client": "Client",
+  "viewProject": "View project",
+  "prevProject": "Previous project",
+  "nextProject": "Next project",
+  "gal": {
+    "open": "Open image",
+    "close": "Close",
+    "prev": "Previous image",
+    "next": "Next image",
+    "of": "of"
+  },
+  "present": "Present",
+  "current": "Current",
+  "language": "Language",
+  "units": {
+    "yr": [
+      "yr",
+      "yrs"
+    ],
+    "mo": [
+      "mo",
+      "mos"
+    ]
+  },
+  "footer": {
+    "built": "Built with Next.js, Contentful and Tailwind CSS",
+    "top": "Back to top",
+    "rights": "All rights reserved."
+  },
+  "offline": {
+    "off": "You're offline. Showing the last saved version of this page.",
+    "back": "Back online"
+  }
+}

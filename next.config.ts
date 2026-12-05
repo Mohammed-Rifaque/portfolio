@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // One 404 page for every unmatched URL (the site has separate root layouts for /en|/ar and /admin).
   experimental: { globalNotFound: true },
-  // English is the default; Arabic lives at /ar.
+  // English is the default language; others live at /ar, /hi, /ur, /ta, /ml, /kn.
   async redirects() {
     return [{ source: "/", destination: "/en", permanent: false }];
   },

@@ -2,11 +2,8 @@
 
 import { CloudOffline } from "@carbon/icons-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { ui, type Locale } from "@/lib/i18n";
 
-const TEXT = {
-  en: { off: "You're offline. Showing the last saved version of this page.", back: "Back online" },
-  ar: { off: "أنت غير متصل. يتم عرض آخر نسخة محفوظة من هذه الصفحة.", back: "عاد الاتصال" },
-};
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("online", cb);
@@ -18,10 +15,10 @@ const subscribe = (cb: () => void) => {
 };
 
 /** Registers the offline service worker (production only) and announces connection changes. */
-export function OfflineSupport({ locale }: { locale: "en" | "ar" }) {
+export function OfflineSupport({ locale }: { locale: Locale }) {
   const online = useSyncExternalStore(subscribe, () => navigator.onLine, () => true);
   const [justBack, setJustBack] = useState(false);
-  const t = TEXT[locale];
+  const t = ui[locale].offline;
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {

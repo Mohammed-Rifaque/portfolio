@@ -49,12 +49,33 @@ body {
   --ff-body: var(--font-arabic), var(--font-latin-body), system-ui, sans-serif;
   --ff-display: var(--font-arabic), var(--font-latin-display), system-ui, sans-serif;
 }
-/* Arabic script has no capitals and suffers from wide letter-spacing. */
-:root[lang="ar"] .uppercase {
+/* Indic scripts: Latin text (names, tech) keeps the Latin font, the rest uses the script font. */
+:root[lang="hi"] body { --ff-body: var(--font-latin-body), var(--font-deva), system-ui, sans-serif; --ff-display: var(--font-latin-display), var(--font-deva), system-ui, sans-serif; }
+:root[lang="ta"] body { --ff-body: var(--font-latin-body), var(--font-tamil), system-ui, sans-serif; --ff-display: var(--font-latin-display), var(--font-tamil), system-ui, sans-serif; }
+:root[lang="ml"] body { --ff-body: var(--font-latin-body), var(--font-malayalam), system-ui, sans-serif; --ff-display: var(--font-latin-display), var(--font-malayalam), system-ui, sans-serif; }
+:root[lang="kn"] body { --ff-body: var(--font-latin-body), var(--font-kannada), system-ui, sans-serif; --ff-display: var(--font-latin-display), var(--font-kannada), system-ui, sans-serif; }
+/* Urdu: Nastaliq leads; it needs generous line height. */
+:root[lang="ur"] body {
+  /* Latin first: the Nastaliq font's own Latin letters are serif and look out of place. */
+  --ff-body: var(--font-latin-body), var(--font-urdu), var(--font-arabic), system-ui, sans-serif;
+  --ff-display: var(--font-latin-display), var(--font-urdu), var(--font-arabic), system-ui, sans-serif;
+  line-height: 2;
+}
+:root[lang="ur"] h1,
+:root[lang="ur"] h2,
+:root[lang="ur"] h3 {
+  line-height: 1.8;
+}
+/* These scripts have no capitals, and letter-spacing breaks joined letters. */
+:root:not([lang="en"]) .uppercase {
   text-transform: none;
 }
-:root[lang="ar"] [class*="tracking-"] {
+:root:not([lang="en"]) [class*="tracking-"] {
   letter-spacing: 0;
+}
+:root[lang="hi"] h1, :root[lang="ta"] h1, :root[lang="ml"] h1, :root[lang="kn"] h1,
+:root[lang="hi"] h2, :root[lang="ta"] h2, :root[lang="ml"] h2, :root[lang="kn"] h2 {
+  line-height: 1.35;
 }
 :root[lang="ar"] h1,
 :root[lang="ar"] h2,
@@ -432,3 +453,5 @@ button:focus:not(:focus-visible) {
 @media (prefers-reduced-motion: reduce) {
   .route-progress { animation: none; background: var(--accent); opacity: 0.6; }
 }
+.lang-menu { transform-origin: top right; animation: chat-in 0.16s ease-out; }
+[dir="rtl"] .lang-menu { transform-origin: top left; }

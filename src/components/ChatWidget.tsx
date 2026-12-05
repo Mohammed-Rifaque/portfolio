@@ -142,6 +142,125 @@ const T = {
   },
 } as const;
 
+type Widen<V> = V extends string
+  ? string
+  : V extends (...a: infer A) => infer R
+    ? (...a: A) => Widen<R>
+    : V extends readonly (infer U)[]
+      ? readonly Widen<U>[]
+      : { [K in keyof V]: Widen<V[K]> };
+type ChatText = Widen<typeof T.en>;
+
+/** The main chat text in the other site languages; anything not listed falls back to English. */
+const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
+  hi: {
+    open: "Rifaq.ai से चैट करें, मेरा AI सहायक",
+    subtitle: "मेरा AI रूप · Gemini द्वारा संचालित",
+    hello: () => "नमस्ते, मैं Rifaq.ai हूँ 👋 मेरा AI रूप। मेरे प्रोजेक्ट्स, कौशल या अनुभव के बारे में पूछें।",
+    placeholder: "मेरे काम के बारे में पूछें…",
+    send: "भेजें",
+    stop: "जवाब रोकें",
+    reset: "नई बातचीत",
+    close: "चैट बंद करें",
+    thinking: "लिख रहा है…",
+    retry: "फिर से कोशिश करें",
+    note: "AI गलती कर सकता है। ज़रूरी बातों के लिए मुझे ईमेल करें।",
+    offline: "आप ऑफ़लाइन हैं। कनेक्ट होते ही मैं तैयार रहूँगा।",
+    online: "फिर से ऑनलाइन।",
+    listen: "सुनें",
+    stopListen: "रोकें",
+    mic: "आवाज़ से पूछें",
+    listening: "सुन रहा हूँ… रोकने के लिए टैप करें",
+    speaking: "बोल रहा है…",
+    suggestions: ["आपने कौन से प्रोजेक्ट बनाए हैं?", "आपका टेक स्टैक क्या है?", "अपने अनुभव के बारे में बताइए", "मैं आपसे कैसे संपर्क करूँ?"],
+  },
+  ur: {
+    open: "Rifaq.ai سے بات کریں، میرا AI معاون",
+    subtitle: "میرا AI روپ · Gemini کے ذریعے",
+    hello: () => "السلام علیکم، میں Rifaq.ai ہوں 👋 میرا AI روپ۔ میرے منصوبوں، مہارتوں یا تجربے کے بارے میں پوچھیں۔",
+    placeholder: "میرے کام کے بارے میں پوچھیں…",
+    send: "بھیجیں",
+    stop: "جواب روکیں",
+    reset: "نئی گفتگو",
+    close: "چیٹ بند کریں",
+    thinking: "لکھ رہا ہے…",
+    retry: "دوبارہ کوشش کریں",
+    note: "AI غلطی کر سکتا ہے۔ اہم باتوں کے لیے مجھے ای میل کریں۔",
+    offline: "آپ آف لائن ہیں۔ رابطہ بحال ہوتے ہی میں تیار ہوں گا۔",
+    online: "دوبارہ آن لائن۔",
+    listen: "سنیں",
+    stopListen: "روکیں",
+    mic: "آواز سے پوچھیں",
+    listening: "سن رہا ہوں… روکنے کے لیے ٹیپ کریں",
+    speaking: "بول رہا ہے…",
+    suggestions: ["آپ نے کون سے منصوبے بنائے ہیں؟", "آپ کون سی ٹیکنالوجیز استعمال کرتے ہیں؟", "اپنے تجربے کے بارے میں بتائیں", "میں آپ سے کیسے رابطہ کروں؟"],
+  },
+  ta: {
+    open: "Rifaq.ai உடன் அரட்டை, என் AI உதவியாளர்",
+    subtitle: "என் AI வடிவம் · Gemini மூலம் இயங்குகிறது",
+    hello: () => "வணக்கம், நான் Rifaq.ai 👋 என் AI வடிவம். என் திட்டங்கள், திறன்கள் அல்லது அனுபவம் பற்றி கேளுங்கள்.",
+    placeholder: "என் பணிகள் பற்றி கேளுங்கள்…",
+    send: "அனுப்பு",
+    stop: "பதிலை நிறுத்து",
+    reset: "புதிய உரையாடல்",
+    close: "அரட்டையை மூடு",
+    thinking: "தட்டச்சு செய்கிறது…",
+    retry: "மீண்டும் முயற்சி",
+    note: "AI தவறு செய்யலாம். முக்கியமானவற்றுக்கு எனக்கு மின்னஞ்சல் அனுப்புங்கள்.",
+    offline: "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். இணைப்பு வந்ததும் தயாராக இருப்பேன்.",
+    online: "மீண்டும் ஆன்லைனில்.",
+    listen: "கேள்",
+    stopListen: "நிறுத்து",
+    mic: "குரலில் கேளுங்கள்",
+    listening: "கேட்கிறேன்… நிறுத்த தட்டவும்",
+    speaking: "பேசுகிறது…",
+    suggestions: ["நீங்கள் என்ன திட்டங்களை உருவாக்கியுள்ளீர்கள்?", "உங்கள் தொழில்நுட்பங்கள் என்ன?", "உங்கள் அனுபவம் பற்றி சொல்லுங்கள்", "உங்களை எப்படித் தொடர்பு கொள்வது?"],
+  },
+  ml: {
+    open: "Rifaq.ai-യുമായി ചാറ്റ് ചെയ്യുക, എന്റെ AI സഹായി",
+    subtitle: "എന്റെ AI രൂപം · Gemini വഴി",
+    hello: () => "നമസ്കാരം, ഞാൻ Rifaq.ai 👋 എന്റെ AI രൂപം. എന്റെ പ്രോജക്ടുകൾ, കഴിവുകൾ, അനുഭവം എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ.",
+    placeholder: "എന്റെ ജോലിയെക്കുറിച്ച് ചോദിക്കൂ…",
+    send: "അയയ്ക്കുക",
+    stop: "മറുപടി നിർത്തുക",
+    reset: "പുതിയ സംഭാഷണം",
+    close: "ചാറ്റ് അടയ്ക്കുക",
+    thinking: "ടൈപ്പ് ചെയ്യുന്നു…",
+    retry: "വീണ്ടും ശ്രമിക്കുക",
+    note: "AI തെറ്റുകൾ വരുത്താം. പ്രധാന കാര്യങ്ങൾക്ക് എനിക്ക് ഇമെയിൽ ചെയ്യൂ.",
+    offline: "നിങ്ങൾ ഓഫ്‌ലൈനിലാണ്. കണക്ഷൻ തിരികെ വന്നാലുടൻ ഞാൻ തയ്യാർ.",
+    online: "വീണ്ടും ഓൺലൈനിൽ.",
+    listen: "കേൾക്കുക",
+    stopListen: "നിർത്തുക",
+    mic: "ശബ്ദത്തിൽ ചോദിക്കൂ",
+    listening: "കേൾക്കുന്നു… നിർത്താൻ ടാപ്പ് ചെയ്യുക",
+    speaking: "സംസാരിക്കുന്നു…",
+    suggestions: ["നിങ്ങൾ ഏതൊക്കെ പ്രോജക്ടുകൾ ചെയ്തിട്ടുണ്ട്?", "നിങ്ങളുടെ ടെക് സ്റ്റാക്ക് എന്താണ്?", "നിങ്ങളുടെ അനുഭവത്തെക്കുറിച്ച് പറയൂ", "നിങ്ങളെ എങ്ങനെ ബന്ധപ്പെടാം?"],
+  },
+  kn: {
+    open: "Rifaq.ai ಜೊತೆ ಚಾಟ್ ಮಾಡಿ, ನನ್ನ AI ಸಹಾಯಕ",
+    subtitle: "ನನ್ನ AI ರೂಪ · Gemini ಮೂಲಕ",
+    hello: () => "ನಮಸ್ಕಾರ, ನಾನು Rifaq.ai 👋 ನನ್ನ AI ರೂಪ. ನನ್ನ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು, ಕೌಶಲ್ಯಗಳು ಅಥವಾ ಅನುಭವದ ಬಗ್ಗೆ ಕೇಳಿ.",
+    placeholder: "ನನ್ನ ಕೆಲಸದ ಬಗ್ಗೆ ಕೇಳಿ…",
+    send: "ಕಳುಹಿಸಿ",
+    stop: "ಉತ್ತರ ನಿಲ್ಲಿಸಿ",
+    reset: "ಹೊಸ ಸಂಭಾಷಣೆ",
+    close: "ಚಾಟ್ ಮುಚ್ಚಿ",
+    thinking: "ಟೈಪ್ ಮಾಡುತ್ತಿದೆ…",
+    retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    note: "AI ತಪ್ಪು ಮಾಡಬಹುದು. ಮುಖ್ಯ ವಿಷಯಗಳಿಗೆ ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ.",
+    offline: "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಸಂಪರ್ಕ ಮರಳಿದ ತಕ್ಷಣ ನಾನು ಸಿದ್ಧ.",
+    online: "ಮತ್ತೆ ಆನ್‌ಲೈನ್.",
+    listen: "ಕೇಳಿ",
+    stopListen: "ನಿಲ್ಲಿಸಿ",
+    mic: "ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ",
+    listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ… ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
+    speaking: "ಮಾತನಾಡುತ್ತಿದೆ…",
+    suggestions: ["ನೀವು ಯಾವ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳನ್ನು ಮಾಡಿದ್ದೀರಿ?", "ನಿಮ್ಮ ಟೆಕ್ ಸ್ಟ್ಯಾಕ್ ಏನು?", "ನಿಮ್ಮ ಅನುಭವದ ಬಗ್ಗೆ ಹೇಳಿ", "ನಿಮ್ಮನ್ನು ಹೇಗೆ ಸಂಪರ್ಕಿಸುವುದು?"],
+  },
+};
+const chatText = (l: Locale): ChatText => (l === "en" || l === "ar" ? T[l] : { ...T.en, ...MORE[l] });
+
 // ── Browser capabilities ──────────────────────────────────────────────────
 type Recognition = {
   lang: string;
@@ -374,7 +493,7 @@ class ChatError extends Error {
 }
 
 export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string; photoUrl: string }) {
-  const t = T[locale];
+  const t = chatText(locale);
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -384,7 +503,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
   const [notice, setNotice] = useState("");
   const [listening, setListening] = useState(false);
   const [voice, setVoice] = useState(false);
-  const [micLang, setMicLang] = useState<string>(locale === "ar" ? "ar-SA" : "en-US");
+  const [micLang, setMicLang] = useState<string>(VOICE_LANGS.find((v) => v.code.startsWith(locale + "-"))?.code ?? "en-US");
   const [speaking, setSpeaking] = useState(false);
   const levelRef = useRef<HTMLDivElement>(null);
   useMicLevel(listening, levelRef);
@@ -407,7 +526,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     try {
       const saved = localStorage.getItem(VOICE_LANG_KEY);
       if (saved && VOICE_LANGS.some((v) => v.code === saved)) setMicLang(saved);
-      else if (locale !== "ar") {
+      else if (locale === "en") {
         // Default to the visitor's browser language when it's one we offer (e.g. hi-IN, ta-IN).
         const nav = navigator.language?.slice(0, 2);
         const match = VOICE_LANGS.find((v) => v.code.startsWith(nav + "-"));

@@ -4,7 +4,8 @@ import { draftMode } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
 import seed from "@/content/seed.json";
-import { cmsLocale, type Locale } from "@/lib/i18n";
+import { cmsLocale, isMachineTranslated, LOCALES, type Locale } from "@/lib/i18n";
+import { localize } from "@/lib/translate";
 
 export type Profile = {
   name: string;
@@ -137,6 +138,11 @@ function seedContent(): PortfolioContent {
  * outside a request, where draft mode can't be read.
  */
 export const getContent = cache(async (locale: Locale = "en", withPreview = true): Promise<PortfolioContent> => {
+  if (isMachineTranslated(locale)) {
+    // English content, translated (cached) — with any hand corrections from the CMS on top.
+    const [base, settings] = await Promise.all([getContent("en", withPreview), getLanguageSettings()]);
+    return localize(base, locale, settings.overrides[locale]);
+  }
   if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) return seedContent();
   try {
     return await fetchContent(locale, withPreview);
@@ -145,6 +151,32 @@ export const getContent = cache(async (locale: Locale = "en", withPreview = true
     // Never take the site down because the CMS is slow or offline: log it and serve the built-in copy.
     console.error("[content] Contentful request failed, serving built-in content:", err instanceof Error ? err.message : err);
     return seedContent();
+  }
+});
+
+/**
+ * Per-language settings from the Contentful "Translation" content type (one entry per language):
+ * `enabled` hides a language from the menu, `overrides` maps an English phrase to a hand-written
+ * translation. Missing content type or entries simply mean "all on, no overrides".
+ */
+export const getLanguageSettings = cache(async (): Promise<{ hidden: Locale[]; overrides: Partial<Record<Locale, Record<string, string>>> }> => {
+  const empty = { hidden: [], overrides: {} };
+  if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) return empty;
+  try {
+    const client = createClient({ space: CONTENTFUL_SPACE_ID, environment: CONTENTFUL_ENVIRONMENT || "master", accessToken: CONTENTFUL_ACCESS_TOKEN });
+    const { items } = await client.getEntries({ content_type: "translation", limit: 50 });
+    const hidden: Locale[] = [];
+    const overrides: Partial<Record<Locale, Record<string, string>>> = {};
+    for (const e of items) {
+      const x = f(e);
+      const code = str(x.language) as Locale;
+      if (!(LOCALES as readonly string[]).includes(code) || code === "en") continue;
+      if (x.enabled === false) hidden.push(code);
+      if (x.overrides && typeof x.overrides === "object") overrides[code] = x.overrides as Record<string, string>;
+    }
+    return { hidden, overrides };
+  } catch {
+    return empty;
   }
 });
 

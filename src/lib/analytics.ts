@@ -1,4 +1,5 @@
 import "server-only";
+import { isLocale, LOCALE_INFO } from "@/lib/i18n";
 import { requireDb } from "@/lib/db";
 
 export const RANGES = { "7d": 7, "30d": 30, "90d": 90 } as const;
@@ -108,7 +109,7 @@ export async function getOverview(range: RangeKey): Promise<Overview> {
     },
     daily: (dailyRows as Row[]).map((r) => ({ day: String(r.day), views: n(r.views), visitors: n(r.visitors) })),
     pages,
-    languages: languages.map((l) => ({ ...l, label: l.label === "ar" ? "Arabic" : l.label === "en" ? "English" : l.label })),
+    languages: languages.map((l) => ({ ...l, label: isLocale(l.label) ? LOCALE_INFO[l.label].english : l.label })),
     devices,
     browsers,
     countries,

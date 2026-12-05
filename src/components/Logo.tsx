@@ -1,8 +1,8 @@
-/** "R" monogram + "Rifaque." wordmark. Colours follow the CMS theme (accent / background). */
+/** "R" monogram + "Rifaq." wordmark (the personal brand, as in Rifaq.ai). Colours follow the CMS theme. */
 export function Logo({ name }: { name: string }) {
-  const word = name.trim().split(/\s+/).at(-1) || name;
+  const word = "Rifaq";
   return (
-    <span className="group inline-flex items-center gap-2.5">
+    <span className="group inline-flex items-center gap-2.5" title={name}>
       <svg
         viewBox="0 0 32 32"
         aria-hidden="true"

@@ -3,8 +3,8 @@ import Link from "next/link";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import type { Profile, Resume } from "@/lib/content";
-import { ui, type Locale } from "@/lib/i18n";
+import { getLanguageSettings, type Profile, type Resume } from "@/lib/content";
+import { LOCALES, ui, type Locale } from "@/lib/i18n";
 
 const sections = ["about", "skills", "experience", "work", "contact"] as const;
 
@@ -13,7 +13,7 @@ const sections = ["about", "skills", "experience", "work", "contact"] as const;
  * (base="/en") it links back to them. `switchPath` keeps the visitor on the same page
  * when they change language.
  */
-export function SiteHeader({
+export async function SiteHeader({
   locale,
   profile,
   resumes,
@@ -27,6 +27,8 @@ export function SiteHeader({
   switchPath?: string;
 }) {
   const t = ui[locale];
+  // Languages switched off in the CMS (Translation entries) are left out of the menu.
+  const { hidden } = await getLanguageSettings();
   return (
     <>
       <a
@@ -56,7 +58,7 @@ export function SiteHeader({
                 labels={{ resume: t.resume, title: t.resumeTitle, pdf: t.pdf, word: t.word, close: t.close }}
               />
             )}
-            <LanguageSwitch locale={locale} switchPath={switchPath} />
+            <LanguageSwitch locale={locale} switchPath={switchPath} locales={LOCALES.filter((l) => l === locale || !hidden.includes(l))} label={t.language} />
             <ThemeToggle label={t.theme} />
           </div>
         </nav>
