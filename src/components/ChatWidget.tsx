@@ -81,6 +81,7 @@ const T = {
     voiceOn: "Read replies aloud",
     voiceOff: "Stop reading replies aloud",
     speaking: "Speaking…",
+    noVoice: (lang: string) => `Your device has no ${lang} voice for reading aloud. You can still read the answer, or install a ${lang} voice in your system settings.`,
     voiceLang: "Voice input language",
     listen: "Listen",
     stopListen: "Stop",
@@ -129,6 +130,7 @@ const T = {
     voiceOn: "قراءة الردود بصوت عالٍ",
     voiceOff: "إيقاف قراءة الردود",
     speaking: "يتحدث…",
+    noVoice: (lang: string) => `لا يوجد صوت ${lang} على جهازك للقراءة بصوت عالٍ. يمكنك قراءة الإجابة، أو تثبيت صوت لهذه اللغة من إعدادات النظام.`,
     voiceLang: "لغة الإدخال الصوتي",
     listen: "استمع",
     stopListen: "إيقاف",
@@ -320,6 +322,10 @@ const VOICE_LANGS = [
   { code: "kn-IN", label: "ಕನ್ನಡ" },
 ] as const;
 const VOICE_LANG_KEY = "rifaq-ai-voice-lang";
+const LANG_NAMES: Record<string, string> = {
+  ar: "Arabic", hi: "Hindi", ur: "Urdu", ta: "Tamil", ml: "Malayalam", kn: "Kannada", te: "Telugu", bn: "Bengali",
+  ja: "Japanese", ko: "Korean", zh: "Chinese", ru: "Russian", el: "Greek", th: "Thai", he: "Hebrew",
+};
 
 function replyLang(text: string, l: Locale) {
   // Urdu shares the Arabic script; these letters only appear in Urdu (ٹ ڈ ڑ ں ھ ہ ے).
@@ -524,7 +530,9 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time restore from storage after hydration
     if (stored.length) setMsgs(stored);
     try {
-      const saved = localStorage.getItem(VOICE_LANG_KEY);
+      // Remembered per page language, so the Malayalam page listens in Malayalam even if you
+      // picked Urdu on another page earlier.
+      const saved = localStorage.getItem(`${VOICE_LANG_KEY}-${locale}`);
       if (saved && VOICE_LANGS.some((v) => v.code === saved)) setMicLang(saved);
       else if (locale === "en") {
         // Default to the visitor's browser language when it's one we offer (e.g. hi-IN, ta-IN).
@@ -591,6 +599,13 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
         const v =
           voices.find((x) => x.lang.toLowerCase().startsWith(lang) && x.localService) ??
           voices.find((x) => x.lang.toLowerCase().startsWith(lang));
+        // No voice installed for this language (e.g. Malayalam or Urdu on many Macs): an English
+        // voice would read it as gibberish, so say so instead.
+        if (!v && lang !== "en") {
+          setSpeaking(false);
+          setError({ text: t.noVoice(LANG_NAMES[lang] ?? lang) });
+          return;
+        }
         const parts = speechChunks(text);
         parts.forEach((part, i) => {
           const u = new SpeechSynthesisUtterance(part);
@@ -606,7 +621,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
       if (speechSynthesis.getVoices().length) say();
       else speechSynthesis.addEventListener("voiceschanged", say, { once: true });
     },
-    [canSpeak, locale],
+    [canSpeak, locale, t],
   );
 
   function stopVoice() {
@@ -1102,7 +1117,7 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                     onChange={(e) => {
                       setMicLang(e.target.value);
                       try {
-                        localStorage.setItem(VOICE_LANG_KEY, e.target.value);
+                        localStorage.setItem(`${VOICE_LANG_KEY}-${locale}`, e.target.value);
                       } catch {
                         /* not remembered, still used for this visit */
                       }
