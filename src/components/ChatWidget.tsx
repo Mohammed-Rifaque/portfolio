@@ -12,7 +12,13 @@ import {
   VolumeUp,
   WifiOff,
 } from "@carbon/icons-react";
-import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { Locale } from "@/lib/i18n";
 import { track } from "@/lib/track";
 
@@ -34,7 +40,17 @@ import { track } from "@/lib/track";
 
 type Status = "ok" | "interrupted" | "cut" | "blocked" | "error";
 type Msg = { role: "user" | "assistant"; text: string; status?: Status };
-type ErrCode = "unavailable" | "rate_limited" | "busy" | "timeout" | "offline" | "network" | "blocked" | "empty" | "too_long" | "generic";
+type ErrCode =
+  | "unavailable"
+  | "rate_limited"
+  | "busy"
+  | "timeout"
+  | "offline"
+  | "network"
+  | "blocked"
+  | "empty"
+  | "too_long"
+  | "generic";
 
 const STORE = "rifaq-ai-chat-v1";
 const MAX_INPUT = 600;
@@ -48,7 +64,8 @@ const T = {
     open: "Chat with Rifaq.ai, my AI assistant",
     title: "Rifaq.ai",
     subtitle: "My AI twin · powered by Gemini",
-    hello: () => `Hi, I'm Rifaq.ai 👋 the AI version of me. Ask about my projects, skills or experience.`,
+    hello: () =>
+      `Hi, I'm Rifaq.ai 👋 the AI version of me. Ask about my projects, skills or experience.`,
     placeholder: "Ask about my work…",
     send: "Send",
     stop: "Stop answering",
@@ -64,24 +81,34 @@ const T = {
     stopped: "Stopped.",
     left: (n: number) => `${n} characters left`,
     errors: {
-      unavailable: "The chat isn't switched on right now. Please email me instead.",
-      rate_limited: "That's a lot of questions! Please wait a couple of minutes and try again.",
+      unavailable:
+        "The chat isn't switched on right now. Please email me instead.",
+      rate_limited:
+        "That's a lot of questions! Please wait a couple of minutes and try again.",
       busy: "The AI is very busy right now. Please try again in a moment.",
       timeout: "That took too long. Please try again.",
       offline: "You're offline. Reconnect and tap Retry.",
-      network: "Couldn't reach the server. Check your connection and tap Retry.",
-      blocked: "I can't answer that one. Try asking about my work, skills or projects.",
+      network:
+        "Couldn't reach the server. Check your connection and tap Retry.",
+      blocked:
+        "I can't answer that one. Try asking about my work, skills or projects.",
       empty: "I didn't get an answer that time. Please try again.",
       too_long: "That message is too long. Please shorten it.",
       generic: "Something went wrong. Please try again.",
     } satisfies Record<ErrCode, string>,
-    suggestions: ["What projects have you built?", "What's your tech stack?", "Tell me about your experience", "How can I contact you?"],
+    suggestions: [
+      "What projects have you built?",
+      "What's your tech stack?",
+      "Tell me about your experience",
+      "How can I contact you?",
+    ],
     mic: "Ask by voice",
     listening: "Listening… tap to stop",
     voiceOn: "Read replies aloud",
     voiceOff: "Stop reading replies aloud",
     speaking: "Speaking…",
-    noVoice: (lang: string) => `Your device has no ${lang} voice for reading aloud. You can still read the answer, or install a ${lang} voice in your system settings.`,
+    noVoice: (lang: string) =>
+      `Your device has no ${lang} voice for reading aloud. You can still read the answer, or install a ${lang} voice in your system settings.`,
     voiceLang: "Voice input language",
     listen: "Listen",
     stopListen: "Stop",
@@ -97,7 +124,8 @@ const T = {
     open: "تحدّث مع Rifaq.ai، مساعدي الذكي",
     title: "Rifaq.ai",
     subtitle: "نسختي بالذكاء الاصطناعي · مدعوم بـ Gemini",
-    hello: () => `مرحبًا، أنا Rifaq.ai 👋 نسختي بالذكاء الاصطناعي. اسألني عن مشاريعي أو مهاراتي أو خبراتي.`,
+    hello: () =>
+      `مرحبًا، أنا Rifaq.ai 👋 نسختي بالذكاء الاصطناعي. اسألني عن مشاريعي أو مهاراتي أو خبراتي.`,
     placeholder: "اسأل عن أعمالي…",
     send: "إرسال",
     stop: "إيقاف الإجابة",
@@ -119,18 +147,25 @@ const T = {
       timeout: "استغرق الأمر وقتًا طويلًا. حاول مرة أخرى.",
       offline: "أنت غير متصل. أعد الاتصال ثم اضغط إعادة المحاولة.",
       network: "تعذّر الوصول إلى الخادم. تحقّق من اتصالك ثم اضغط إعادة المحاولة.",
-      blocked: "لا أستطيع الإجابة عن ذلك. اسألني عن أعمالي أو مهاراتي أو مشاريعي.",
+      blocked:
+        "لا أستطيع الإجابة عن ذلك. اسألني عن أعمالي أو مهاراتي أو مشاريعي.",
       empty: "لم أحصل على إجابة هذه المرة. حاول مرة أخرى.",
       too_long: "الرسالة طويلة جدًا. يرجى اختصارها.",
       generic: "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
     } satisfies Record<ErrCode, string>,
-    suggestions: ["ما المشاريع التي عملت عليها؟", "ما التقنيات التي تستخدمها؟", "حدّثني عن خبراتك", "كيف يمكنني التواصل معك؟"],
+    suggestions: [
+      "ما المشاريع التي عملت عليها؟",
+      "ما التقنيات التي تستخدمها؟",
+      "حدّثني عن خبراتك",
+      "كيف يمكنني التواصل معك؟",
+    ],
     mic: "اسأل بالصوت",
     listening: "أستمع… اضغط للإيقاف",
     voiceOn: "قراءة الردود بصوت عالٍ",
     voiceOff: "إيقاف قراءة الردود",
     speaking: "يتحدث…",
-    noVoice: (lang: string) => `لا يوجد صوت ${lang} على جهازك للقراءة بصوت عالٍ. يمكنك قراءة الإجابة، أو تثبيت صوت لهذه اللغة من إعدادات النظام.`,
+    noVoice: (lang: string) =>
+      `لا يوجد صوت ${lang} على جهازك للقراءة بصوت عالٍ. يمكنك قراءة الإجابة، أو تثبيت صوت لهذه اللغة من إعدادات النظام.`,
     voiceLang: "لغة الإدخال الصوتي",
     listen: "استمع",
     stopListen: "إيقاف",
@@ -156,10 +191,12 @@ type ChatText = Widen<typeof T.en>;
 /** The main chat text in the other site languages; anything not listed falls back to English. */
 const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
   hi: {
-    noVoice: (lang: string) => `आपके डिवाइस पर पढ़कर सुनाने के लिए ${lang} आवाज़ नहीं है। आप जवाब पढ़ सकते हैं, या सिस्टम सेटिंग्स में ${lang} आवाज़ इंस्टॉल कर सकते हैं।`,
+    noVoice: (lang: string) =>
+      `आपके डिवाइस पर पढ़कर सुनाने के लिए ${lang} आवाज़ नहीं है। आप जवाब पढ़ सकते हैं, या सिस्टम सेटिंग्स में ${lang} आवाज़ इंस्टॉल कर सकते हैं।`,
     open: "Rifaq.ai से चैट करें, मेरा AI सहायक",
     subtitle: "मेरा AI रूप · Gemini द्वारा संचालित",
-    hello: () => "नमस्ते, मैं Rifaq.ai हूँ 👋 मेरा AI रूप। मेरे प्रोजेक्ट्स, कौशल या अनुभव के बारे में पूछें।",
+    hello: () =>
+      "नमस्ते, मैं Rifaq.ai हूँ 👋 मेरा AI रूप। मेरे प्रोजेक्ट्स, कौशल या अनुभव के बारे में पूछें।",
     placeholder: "मेरे काम के बारे में पूछें…",
     send: "भेजें",
     stop: "जवाब रोकें",
@@ -175,13 +212,20 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "आवाज़ से पूछें",
     listening: "सुन रहा हूँ… रोकने के लिए टैप करें",
     speaking: "बोल रहा है…",
-    suggestions: ["आपने कौन से प्रोजेक्ट बनाए हैं?", "आपका टेक स्टैक क्या है?", "अपने अनुभव के बारे में बताइए", "मैं आपसे कैसे संपर्क करूँ?"],
+    suggestions: [
+      "आपने कौन से प्रोजेक्ट बनाए हैं?",
+      "आपका टेक स्टैक क्या है?",
+      "अपने अनुभव के बारे में बताइए",
+      "मैं आपसे कैसे संपर्क करूँ?",
+    ],
   },
   ur: {
-    noVoice: (lang: string) => `آپ کے آلے پر بلند آواز میں پڑھنے کے لیے ${lang} آواز موجود نہیں۔ آپ جواب پڑھ سکتے ہیں، یا سسٹم سیٹنگز میں ${lang} آواز انسٹال کر سکتے ہیں۔`,
+    noVoice: (lang: string) =>
+      `آپ کے آلے پر بلند آواز میں پڑھنے کے لیے ${lang} آواز موجود نہیں۔ آپ جواب پڑھ سکتے ہیں، یا سسٹم سیٹنگز میں ${lang} آواز انسٹال کر سکتے ہیں۔`,
     open: "Rifaq.ai سے بات کریں، میرا AI معاون",
     subtitle: "میرا AI روپ · Gemini کے ذریعے",
-    hello: () => "السلام علیکم، میں Rifaq.ai ہوں 👋 میرا AI روپ۔ میرے منصوبوں، مہارتوں یا تجربے کے بارے میں پوچھیں۔",
+    hello: () =>
+      "السلام علیکم، میں Rifaq.ai ہوں 👋 میرا AI روپ۔ میرے منصوبوں، مہارتوں یا تجربے کے بارے میں پوچھیں۔",
     placeholder: "میرے کام کے بارے میں پوچھیں…",
     send: "بھیجیں",
     stop: "جواب روکیں",
@@ -197,13 +241,20 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "آواز سے پوچھیں",
     listening: "سن رہا ہوں… روکنے کے لیے ٹیپ کریں",
     speaking: "بول رہا ہے…",
-    suggestions: ["آپ نے کون سے منصوبے بنائے ہیں؟", "آپ کون سی ٹیکنالوجیز استعمال کرتے ہیں؟", "اپنے تجربے کے بارے میں بتائیں", "میں آپ سے کیسے رابطہ کروں؟"],
+    suggestions: [
+      "آپ نے کون سے منصوبے بنائے ہیں؟",
+      "آپ کون سی ٹیکنالوجیز استعمال کرتے ہیں؟",
+      "اپنے تجربے کے بارے میں بتائیں",
+      "میں آپ سے کیسے رابطہ کروں؟",
+    ],
   },
   ta: {
-    noVoice: (lang: string) => `உங்கள் சாதனத்தில் ${lang} குரல் இல்லை. பதிலைப் படிக்கலாம், அல்லது சிஸ்டம் அமைப்புகளில் ${lang} குரலை நிறுவலாம்.`,
+    noVoice: (lang: string) =>
+      `உங்கள் சாதனத்தில் ${lang} குரல் இல்லை. பதிலைப் படிக்கலாம், அல்லது சிஸ்டம் அமைப்புகளில் ${lang} குரலை நிறுவலாம்.`,
     open: "Rifaq.ai உடன் அரட்டை, என் AI உதவியாளர்",
     subtitle: "என் AI வடிவம் · Gemini மூலம் இயங்குகிறது",
-    hello: () => "வணக்கம், நான் Rifaq.ai 👋 என் AI வடிவம். என் திட்டங்கள், திறன்கள் அல்லது அனுபவம் பற்றி கேளுங்கள்.",
+    hello: () =>
+      "வணக்கம், நான் Rifaq.ai 👋 என் AI வடிவம். என் திட்டங்கள், திறன்கள் அல்லது அனுபவம் பற்றி கேளுங்கள்.",
     placeholder: "என் பணிகள் பற்றி கேளுங்கள்…",
     send: "அனுப்பு",
     stop: "பதிலை நிறுத்து",
@@ -219,13 +270,20 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "குரலில் கேளுங்கள்",
     listening: "கேட்கிறேன்… நிறுத்த தட்டவும்",
     speaking: "பேசுகிறது…",
-    suggestions: ["நீங்கள் என்ன திட்டங்களை உருவாக்கியுள்ளீர்கள்?", "உங்கள் தொழில்நுட்பங்கள் என்ன?", "உங்கள் அனுபவம் பற்றி சொல்லுங்கள்", "உங்களை எப்படித் தொடர்பு கொள்வது?"],
+    suggestions: [
+      "நீங்கள் என்ன திட்டங்களை உருவாக்கியுள்ளீர்கள்?",
+      "உங்கள் தொழில்நுட்பங்கள் என்ன?",
+      "உங்கள் அனுபவம் பற்றி சொல்லுங்கள்",
+      "உங்களை எப்படித் தொடர்பு கொள்வது?",
+    ],
   },
   ml: {
-    noVoice: (lang: string) => `നിങ്ങളുടെ ഉപകരണത്തിൽ ${lang} ശബ്ദം ഇല്ല. മറുപടി വായിക്കാം, അല്ലെങ്കിൽ സിസ്റ്റം സെറ്റിംഗ്സിൽ ${lang} ശബ്ദം ഇൻസ്റ്റാൾ ചെയ്യാം.`,
+    noVoice: (lang: string) =>
+      `നിങ്ങളുടെ ഉപകരണത്തിൽ ${lang} ശബ്ദം ഇല്ല. മറുപടി വായിക്കാം, അല്ലെങ്കിൽ സിസ്റ്റം സെറ്റിംഗ്സിൽ ${lang} ശബ്ദം ഇൻസ്റ്റാൾ ചെയ്യാം.`,
     open: "Rifaq.ai-യുമായി ചാറ്റ് ചെയ്യുക, എന്റെ AI സഹായി",
     subtitle: "എന്റെ AI രൂപം · Gemini വഴി",
-    hello: () => "നമസ്കാരം, ഞാൻ Rifaq.ai 👋 എന്റെ AI രൂപം. എന്റെ പ്രോജക്ടുകൾ, കഴിവുകൾ, അനുഭവം എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ.",
+    hello: () =>
+      "നമസ്കാരം, ഞാൻ Rifaq.ai 👋 എന്റെ AI രൂപം. എന്റെ പ്രോജക്ടുകൾ, കഴിവുകൾ, അനുഭവം എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ.",
     placeholder: "എന്റെ ജോലിയെക്കുറിച്ച് ചോദിക്കൂ…",
     send: "അയയ്ക്കുക",
     stop: "മറുപടി നിർത്തുക",
@@ -241,13 +299,20 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "ശബ്ദത്തിൽ ചോദിക്കൂ",
     listening: "കേൾക്കുന്നു… നിർത്താൻ ടാപ്പ് ചെയ്യുക",
     speaking: "സംസാരിക്കുന്നു…",
-    suggestions: ["നിങ്ങൾ ഏതൊക്കെ പ്രോജക്ടുകൾ ചെയ്തിട്ടുണ്ട്?", "നിങ്ങളുടെ ടെക് സ്റ്റാക്ക് എന്താണ്?", "നിങ്ങളുടെ അനുഭവത്തെക്കുറിച്ച് പറയൂ", "നിങ്ങളെ എങ്ങനെ ബന്ധപ്പെടാം?"],
+    suggestions: [
+      "നിങ്ങൾ ഏതൊക്കെ പ്രോജക്ടുകൾ ചെയ്തിട്ടുണ്ട്?",
+      "നിങ്ങളുടെ ടെക് സ്റ്റാക്ക് എന്താണ്?",
+      "നിങ്ങളുടെ അനുഭവത്തെക്കുറിച്ച് പറയൂ",
+      "നിങ്ങളെ എങ്ങനെ ബന്ധപ്പെടാം?",
+    ],
   },
   kn: {
-    noVoice: (lang: string) => `ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ${lang} ಧ್ವನಿ ಇಲ್ಲ. ಉತ್ತರವನ್ನು ಓದಬಹುದು, ಅಥವಾ ಸಿಸ್ಟಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ${lang} ಧ್ವನಿಯನ್ನು ಸ್ಥಾಪಿಸಬಹುದು.`,
+    noVoice: (lang: string) =>
+      `ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ${lang} ಧ್ವನಿ ಇಲ್ಲ. ಉತ್ತರವನ್ನು ಓದಬಹುದು, ಅಥವಾ ಸಿಸ್ಟಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ${lang} ಧ್ವನಿಯನ್ನು ಸ್ಥಾಪಿಸಬಹುದು.`,
     open: "Rifaq.ai ಜೊತೆ ಚಾಟ್ ಮಾಡಿ, ನನ್ನ AI ಸಹಾಯಕ",
     subtitle: "ನನ್ನ AI ರೂಪ · Gemini ಮೂಲಕ",
-    hello: () => "ನಮಸ್ಕಾರ, ನಾನು Rifaq.ai 👋 ನನ್ನ AI ರೂಪ. ನನ್ನ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು, ಕೌಶಲ್ಯಗಳು ಅಥವಾ ಅನುಭವದ ಬಗ್ಗೆ ಕೇಳಿ.",
+    hello: () =>
+      "ನಮಸ್ಕಾರ, ನಾನು Rifaq.ai 👋 ನನ್ನ AI ರೂಪ. ನನ್ನ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು, ಕೌಶಲ್ಯಗಳು ಅಥವಾ ಅನುಭವದ ಬಗ್ಗೆ ಕೇಳಿ.",
     placeholder: "ನನ್ನ ಕೆಲಸದ ಬಗ್ಗೆ ಕೇಳಿ…",
     send: "ಕಳುಹಿಸಿ",
     stop: "ಉತ್ತರ ನಿಲ್ಲಿಸಿ",
@@ -263,17 +328,29 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ",
     listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ… ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
     speaking: "ಮಾತನಾಡುತ್ತಿದೆ…",
-    suggestions: ["ನೀವು ಯಾವ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳನ್ನು ಮಾಡಿದ್ದೀರಿ?", "ನಿಮ್ಮ ಟೆಕ್ ಸ್ಟ್ಯಾಕ್ ಏನು?", "ನಿಮ್ಮ ಅನುಭವದ ಬಗ್ಗೆ ಹೇಳಿ", "ನಿಮ್ಮನ್ನು ಹೇಗೆ ಸಂಪರ್ಕಿಸುವುದು?"],
+    suggestions: [
+      "ನೀವು ಯಾವ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳನ್ನು ಮಾಡಿದ್ದೀರಿ?",
+      "ನಿಮ್ಮ ಟೆಕ್ ಸ್ಟ್ಯಾಕ್ ಏನು?",
+      "ನಿಮ್ಮ ಅನುಭವದ ಬಗ್ಗೆ ಹೇಳಿ",
+      "ನಿಮ್ಮನ್ನು ಹೇಗೆ ಸಂಪರ್ಕಿಸುವುದು?",
+    ],
   },
 };
-const chatText = (l: Locale): ChatText => (l === "en" || l === "ar" ? T[l] : { ...T.en, ...MORE[l] });
+const chatText = (l: Locale): ChatText =>
+  l === "en" || l === "ar" ? T[l] : { ...T.en, ...MORE[l] };
 
 // ── Browser capabilities ──────────────────────────────────────────────────
 type Recognition = {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onresult:
+    | ((e: {
+        results: ArrayLike<
+          ArrayLike<{ transcript: string }> & { isFinal: boolean }
+        >;
+      }) => void)
+    | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
   start(): void;
@@ -284,11 +361,14 @@ type RecognitionCtor = new () => Recognition;
 const getRecognition = () =>
   typeof window === "undefined"
     ? undefined
-    : ((window as unknown as { SpeechRecognition?: RecognitionCtor }).SpeechRecognition ??
-      (window as unknown as { webkitSpeechRecognition?: RecognitionCtor }).webkitSpeechRecognition);
+    : ((window as unknown as { SpeechRecognition?: RecognitionCtor })
+        .SpeechRecognition ??
+      (window as unknown as { webkitSpeechRecognition?: RecognitionCtor })
+        .webkitSpeechRecognition);
 const noop = () => () => {};
 /** True only in the browser, when the feature exists (false during server render, so no hydration mismatch). */
-const useSupported = (check: () => boolean) => useSyncExternalStore(noop, check, () => false);
+const useSupported = (check: () => boolean) =>
+  useSyncExternalStore(noop, check, () => false);
 const subscribeOnline = (cb: () => void) => {
   window.addEventListener("online", cb);
   window.addEventListener("offline", cb);
@@ -297,7 +377,12 @@ const subscribeOnline = (cb: () => void) => {
     window.removeEventListener("offline", cb);
   };
 };
-const useOnline = () => useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+const useOnline = () =>
+  useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
+  );
 
 /** Best-guess language of a reply from its script, so read-aloud picks a matching voice. */
 const SCRIPTS: [RegExp, string][] = [
@@ -328,18 +413,39 @@ const VOICE_LANGS = [
 ] as const;
 const VOICE_LANG_KEY = "rifaq-ai-voice-lang";
 const LANG_NAMES: Record<string, string> = {
-  ar: "Arabic", hi: "Hindi", ur: "Urdu", ta: "Tamil", ml: "Malayalam", kn: "Kannada", te: "Telugu", bn: "Bengali",
-  ja: "Japanese", ko: "Korean", zh: "Chinese", ru: "Russian", el: "Greek", th: "Thai", he: "Hebrew",
+  ar: "Arabic",
+  hi: "Hindi",
+  ur: "Urdu",
+  ta: "Tamil",
+  ml: "Malayalam",
+  kn: "Kannada",
+  te: "Telugu",
+  bn: "Bengali",
+  ja: "Japanese",
+  ko: "Korean",
+  zh: "Chinese",
+  ru: "Russian",
+  el: "Greek",
+  th: "Thai",
+  he: "Hebrew",
 };
 
 function replyLang(text: string, l: Locale) {
   // Urdu shares the Arabic script; these letters only appear in Urdu (ٹ ڈ ڑ ں ھ ہ ے).
-  if ((text.match(/[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/g)?.length ?? 0) >= 2) return "ur";
+  if (
+    (text.match(/[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2]/g)?.length ??
+      0) >= 2
+  )
+    return "ur";
   const sample = text.replace(/https?:\/\/\S+/g, "").slice(0, 400);
-  for (const [re, code] of SCRIPTS) if ((sample.match(new RegExp(re, "g"))?.length ?? 0) > 8) return code;
+  for (const [re, code] of SCRIPTS)
+    if ((sample.match(new RegExp(re, "g"))?.length ?? 0) > 8) return code;
   // Latin script: the visitor's browser language if it's a Latin one they likely wrote in, else English.
   const nav = (typeof navigator !== "undefined" && navigator.language) || "en";
-  return l === "en" && /^(fr|es|de|it|pt|nl|tr|id|ms|sw|pl|sv|da|no|fi|ro|cs)/i.test(nav) ? nav.slice(0, 2) : "en";
+  return l === "en" &&
+    /^(fr|es|de|it|pt|nl|tr|id|ms|sw|pl|sv|da|no|fi|ro|cs)/i.test(nav)
+    ? nav.slice(0, 2)
+    : "en";
 }
 
 /** Text for speaking: no links, emails, bullets or emoji. */
@@ -356,7 +462,9 @@ const forSpeech = (s: string) =>
 const speechChunks = (s: string) =>
   forSpeech(s)
     .split(/(?<=[.!?؟。\n])\s+/)
-    .flatMap((p) => (p.length > 220 ? p.match(/.{1,200}(\s|$)/g) ?? [p] : [p]))
+    .flatMap((p) =>
+      p.length > 220 ? (p.match(/.{1,200}(\s|$)/g) ?? [p]) : [p],
+    )
     .map((p) => p.trim())
     .filter(Boolean);
 
@@ -366,7 +474,13 @@ function loadStored(): Msg[] {
     const v = raw ? JSON.parse(raw) : [];
     return Array.isArray(v)
       ? v
-          .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string" && m.text)
+          .filter(
+            (m) =>
+              m &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.text === "string" &&
+              m.text,
+          )
           .slice(-MAX_STORED)
       : [];
   } catch {
@@ -375,7 +489,8 @@ function loadStored(): Msg[] {
 }
 function saveStored(msgs: Msg[]) {
   try {
-    if (msgs.length) sessionStorage.setItem(STORE, JSON.stringify(msgs.slice(-MAX_STORED)));
+    if (msgs.length)
+      sessionStorage.setItem(STORE, JSON.stringify(msgs.slice(-MAX_STORED)));
     else sessionStorage.removeItem(STORE);
   } catch {
     /* private mode / storage full: the chat still works, it just won't be remembered */
@@ -390,10 +505,17 @@ function Rich({ text }: { text: string }) {
       if (/^https?:\/\//.test(part)) {
         const trail = part.match(/[.,;:!?]+$/)?.[0] ?? ""; // "…see https://x.com." → keep the dot out of the link
         const url = trail ? part.slice(0, -trail.length) : part;
-        const internal = typeof location !== "undefined" && url.startsWith(location.origin);
+        const internal =
+          typeof location !== "undefined" && url.startsWith(location.origin);
         return (
           <Fragment key={i}>
-            <a href={url} className="break-all underline underline-offset-2" {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}>
+            <a
+              href={url}
+              className="break-all underline underline-offset-2"
+              {...(internal
+                ? {}
+                : { target: "_blank", rel: "noopener noreferrer" })}
+            >
               {url.replace(/^https?:\/\/(www\.)?/, "")}
             </a>
             {trail}
@@ -404,14 +526,19 @@ function Rich({ text }: { text: string }) {
         const email = part.replace(/[.]+$/, "");
         return (
           <Fragment key={i}>
-            <a href={`mailto:${email}`} className="underline underline-offset-2">
+            <a
+              href={`mailto:${email}`}
+              className="underline underline-offset-2"
+            >
               {email}
             </a>
             {part.slice(email.length)}
           </Fragment>
         );
       }
-      return <Fragment key={i}>{part.replace(/\*\*(.+?)\*\*/g, "$1")}</Fragment>;
+      return (
+        <Fragment key={i}>{part.replace(/\*\*(.+?)\*\*/g, "$1")}</Fragment>
+      );
     });
   const blocks: React.ReactNode[] = [];
   let bullets: string[] = [];
@@ -432,7 +559,10 @@ function Rich({ text }: { text: string }) {
     if (m) bullets.push(m[1]);
     else {
       flush();
-      if (line) blocks.push(<p key={blocks.length}>{linkify(line.replace(/^#+\s*/, ""))}</p>);
+      if (line)
+        blocks.push(
+          <p key={blocks.length}>{linkify(line.replace(/^#+\s*/, ""))}</p>,
+        );
     }
   }
   flush();
@@ -443,7 +573,10 @@ function Rich({ text }: { text: string }) {
  * Live microphone level (0–1) while listening, for the voice bars. Uses the Web Audio analyser on a
  * separate mic stream; if that isn't allowed the bars fall back to a gentle CSS animation.
  */
-function useMicLevel(active: boolean, target: React.RefObject<HTMLElement | null>) {
+function useMicLevel(
+  active: boolean,
+  target: React.RefObject<HTMLElement | null>,
+) {
   useEffect(() => {
     if (!active || !navigator.mediaDevices?.getUserMedia) return;
     let stream: MediaStream | null = null;
@@ -451,7 +584,9 @@ function useMicLevel(active: boolean, target: React.RefObject<HTMLElement | null
     let raf = 0;
     let cancelled = false;
     navigator.mediaDevices
-      .getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+      .getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      })
       .then((s) => {
         if (cancelled) return s.getTracks().forEach((tr) => tr.stop());
         stream = s;
@@ -491,7 +626,12 @@ function VoiceBars({ className = "" }: { className?: string }) {
   return (
     <span aria-hidden="true" className={`voice-bars ${className}`}>
       {[0.55, 0.85, 1, 0.75, 0.5].map((h, i) => (
-        <i key={i} style={{ "--h": h, animationDelay: `${i * 0.12}s` } as React.CSSProperties} />
+        <i
+          key={i}
+          style={
+            { "--h": h, animationDelay: `${i * 0.12}s` } as React.CSSProperties
+          }
+        />
       ))}
     </span>
   );
@@ -503,19 +643,32 @@ class ChatError extends Error {
   }
 }
 
-export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string; photoUrl: string }) {
+export function ChatWidget({
+  locale,
+  photoUrl,
+}: {
+  locale: Locale;
+  name?: string;
+  photoUrl: string;
+}) {
   const t = chatText(locale);
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; retry?: string } | null>(null);
+  const [error, setError] = useState<{ text: string; retry?: string } | null>(
+    null,
+  );
   const [notice, setNotice] = useState("");
   const [listening, setListening] = useState(false);
   const [voice, setVoice] = useState(false);
-  const [micLang, setMicLang] = useState<string>(VOICE_LANGS.find((v) => v.code.startsWith(locale + "-"))?.code ?? "en-US");
+  const [micLang, setMicLang] = useState<string>(
+    VOICE_LANGS.find((v) => v.code.startsWith(locale + "-"))?.code ?? "en-US",
+  );
   const [speaking, setSpeaking] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsAbort = useRef<AbortController | null>(null);
   const levelRef = useRef<HTMLDivElement>(null);
   useMicLevel(listening, levelRef);
   const online = useOnline();
@@ -525,7 +678,10 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const abortRef = useRef<{ ctrl: AbortController; reason?: "stop" | "timeout" | "close" } | null>(null);
+  const abortRef = useRef<{
+    ctrl: AbortController;
+    reason?: "stop" | "timeout" | "close";
+  } | null>(null);
   const recRef = useRef<Recognition | null>(null);
   const wasOffline = useRef(false);
 
@@ -581,7 +737,8 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
   // Stop talking when the tab is hidden.
   useEffect(() => {
     const onHide = () => {
-      if (document.hidden && "speechSynthesis" in window) speechSynthesis.cancel();
+      if (document.hidden && "speechSynthesis" in window)
+        speechSynthesis.cancel();
     };
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
@@ -591,46 +748,78 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     const el = listRef.current;
     if (!el) return;
     // Only auto-scroll if the reader is already near the bottom (don't yank them while reading back).
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 160)
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [msgs, busy, error]);
 
-  const speak = useCallback(
-    (text: string) => {
-      if (!canSpeak) return;
-      speechSynthesis.cancel();
-      const say = () => {
-        const lang = replyLang(text, locale);
-        const voices = speechSynthesis.getVoices();
-        const v =
-          voices.find((x) => x.lang.toLowerCase().startsWith(lang) && x.localService) ??
-          voices.find((x) => x.lang.toLowerCase().startsWith(lang));
-        // No voice installed for this language (e.g. Malayalam or Urdu on many Macs): an English
-        // voice would read it as gibberish, so say so instead.
-        if (!v && lang !== "en") {
-          setSpeaking(false);
-          setError({ text: t.noVoice(LANG_NAMES[lang] ?? lang) });
-          return;
-        }
-        const parts = speechChunks(text);
-        parts.forEach((part, i) => {
-          const u = new SpeechSynthesisUtterance(part);
-          u.lang = v?.lang ?? lang;
-          if (v) u.voice = v;
-          if (i === 0) u.onstart = () => setSpeaking(true);
-          if (i === parts.length - 1) u.onend = () => setSpeaking(false);
-          u.onerror = () => setSpeaking(false);
-          speechSynthesis.speak(u);
-        });
+  function speak(text: string) {
+    if (!canSpeak) return;
+    speechSynthesis.cancel();
+    const say = () => {
+      const lang = replyLang(text, locale);
+      const voices = speechSynthesis.getVoices();
+      const v =
+        voices.find(
+          (x) => x.lang.toLowerCase().startsWith(lang) && x.localService,
+        ) ?? voices.find((x) => x.lang.toLowerCase().startsWith(lang));
+      // No voice installed for this language (e.g. Malayalam or Urdu on many Macs): an English
+      // voice would read it as gibberish, so say so instead.
+      if (!v && lang !== "en") {
+        // No local voice: ask the server (Gemini text-to-speech) for real audio instead.
+        cloudSpeak(text, lang);
+        return;
+      }
+      const parts = speechChunks(text);
+      parts.forEach((part, i) => {
+        const u = new SpeechSynthesisUtterance(part);
+        u.lang = v?.lang ?? lang;
+        if (v) u.voice = v;
+        if (i === 0) u.onstart = () => setSpeaking(true);
+        if (i === parts.length - 1) u.onend = () => setSpeaking(false);
+        u.onerror = () => setSpeaking(false);
+        speechSynthesis.speak(u);
+      });
+    };
+    // Voices load asynchronously the first time.
+    if (speechSynthesis.getVoices().length) say();
+    else speechSynthesis.addEventListener("voiceschanged", say, { once: true });
+  }
+
+  /** Cloud read-aloud for languages the device can't speak (e.g. Malayalam, Urdu on macOS). */
+  async function cloudSpeak(text: string, lang: string) {
+    audioRef.current?.pause();
+    ttsAbort.current?.abort();
+    const ctrl = new AbortController();
+    ttsAbort.current = ctrl;
+    setSpeaking(true);
+    try {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: forSpeech(text).slice(0, 1500), lang }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(await res.blob());
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = audio.onerror = () => {
+        setSpeaking(false);
+        URL.revokeObjectURL(url);
       };
-      // Voices load asynchronously the first time.
-      if (speechSynthesis.getVoices().length) say();
-      else speechSynthesis.addEventListener("voiceschanged", say, { once: true });
-    },
-    [canSpeak, locale, t],
-  );
+      track("chat_voice", { kind: "tts_cloud", lang });
+      await audio.play();
+    } catch (e) {
+      setSpeaking(false);
+      if ((e as Error).name !== "AbortError")
+        setError({ text: t.noVoice(LANG_NAMES[lang] ?? lang) });
+    }
+  }
 
   function stopVoice() {
     recRef.current?.abort();
+    ttsAbort.current?.abort();
+    audioRef.current?.pause();
     if (canSpeak) speechSynthesis.cancel();
     setSpeaking(false);
   }
@@ -642,7 +831,11 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     }
   }
 
-  async function ask(question: string, base: Msg[] = msgs, opts: { speak?: boolean } = {}) {
+  async function ask(
+    question: string,
+    base: Msg[] = msgs,
+    opts: { speak?: boolean } = {},
+  ) {
     const q = question.trim().slice(0, MAX_INPUT);
     if (!q || busy) return;
     if (!navigator.onLine) {
@@ -651,13 +844,21 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     }
     setError(null);
     setInput("");
-    const history: Msg[] = [...base.filter((m) => m.text), { role: "user", text: q }];
+    const history: Msg[] = [
+      ...base.filter((m) => m.text),
+      { role: "user", text: q },
+    ];
     setMsgs([...history, { role: "assistant", text: "" }]);
     setBusy(true);
-    track("chat_message", { turn: history.filter((m) => m.role === "user").length });
+    track("chat_message", {
+      turn: history.filter((m) => m.role === "user").length,
+    });
 
     const ctrl = new AbortController();
-    const job: { ctrl: AbortController; reason?: "stop" | "timeout" | "close" } = { ctrl };
+    const job: {
+      ctrl: AbortController;
+      reason?: "stop" | "timeout" | "close";
+    } = { ctrl };
     abortRef.current = job;
     let timer = setTimeout(() => {
       job.reason = "timeout";
@@ -672,18 +873,31 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     };
 
     let text = "";
-    const show = (status?: Status) => setMsgs([...history, { role: "assistant", text, status }]);
+    const show = (status?: Status) =>
+      setMsgs([...history, { role: "assistant", text, status }]);
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         // Only what the model needs: role + text of the last turns.
-        body: JSON.stringify({ messages: history.slice(-12).map(({ role, text }) => ({ role, text })), locale }),
+        body: JSON.stringify({
+          messages: history
+            .slice(-12)
+            .map(({ role, text }) => ({ role, text })),
+          locale,
+        }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) {
-        const code = (await res.json().catch(() => ({})))?.error as string | undefined;
-        throw new ChatError(code && code in t.errors ? (code as ErrCode) : res.status >= 500 ? "busy" : "generic");
+        const code = (await res.json().catch(() => ({})))?.error as
+          string | undefined;
+        throw new ChatError(
+          code && code in t.errors
+            ? (code as ErrCode)
+            : res.status >= 500
+              ? "busy"
+              : "generic",
+        );
       }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
@@ -707,7 +921,14 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
       }
       if (status === "blocked" && !text) throw new ChatError("blocked");
       if (status === "empty" || !text) throw new ChatError("empty");
-      const final: Status = status === "cut" ? "cut" : status === "blocked" ? "blocked" : status === "interrupted" ? "interrupted" : "ok";
+      const final: Status =
+        status === "cut"
+          ? "cut"
+          : status === "blocked"
+            ? "blocked"
+            : status === "interrupted"
+              ? "interrupted"
+              : "ok";
       show(final);
       if (final === "interrupted") setError({ text: t.interrupted, retry: q });
       if ((voice || opts.speak) && final !== "interrupted") speak(text);
@@ -725,18 +946,35 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                 : "network";
       if (reason === "close") {
         // Panel closed mid-answer: keep what arrived, quietly.
-        setMsgs(text ? [...history, { role: "assistant", text, status: "interrupted" }] : history.slice(0, -1));
+        setMsgs(
+          text
+            ? [...history, { role: "assistant", text, status: "interrupted" }]
+            : history.slice(0, -1),
+        );
         if (!text) setInput(q);
       } else if (reason === "stop") {
-        setMsgs(text ? [...history, { role: "assistant", text, status: "interrupted" }] : history);
+        setMsgs(
+          text
+            ? [...history, { role: "assistant", text, status: "interrupted" }]
+            : history,
+        );
         if (!text) setNotice(t.stopped);
       } else if (text) {
         // Got part of an answer before things went wrong: keep it and offer a retry.
-        setMsgs([...history, { role: "assistant", text, status: "interrupted" }]);
+        setMsgs([
+          ...history,
+          { role: "assistant", text, status: "interrupted" },
+        ]);
         setError({ text: t.errors[code], retry: q });
       } else {
         setMsgs(history.slice(0, -1)); // drop the question so Retry re-asks it cleanly
-        setError({ text: t.errors[code], retry: code === "too_long" || code === "blocked" || code === "unavailable" ? undefined : q });
+        setError({
+          text: t.errors[code],
+          retry:
+            code === "too_long" || code === "blocked" || code === "unavailable"
+              ? undefined
+              : q,
+        });
         if (code === "too_long" || code === "blocked") setInput(q);
       }
     } finally {
@@ -750,7 +988,12 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
     // Remove a half answer to this question before asking again.
     const last = msgs.at(-1);
     const prev = msgs.at(-2);
-    const base = last?.role === "assistant" && last.status === "interrupted" && prev?.text === q ? msgs.slice(0, -2) : msgs;
+    const base =
+      last?.role === "assistant" &&
+      last.status === "interrupted" &&
+      prev?.text === q
+        ? msgs.slice(0, -2)
+        : msgs;
     ask(q, base);
   }
 
@@ -815,7 +1058,9 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
       const key =
         e.error === "not-allowed" || e.error === "service-not-allowed"
           ? "denied"
-          : e.error === "no-speech" || e.error === "audio-capture" || e.error === "network"
+          : e.error === "no-speech" ||
+              e.error === "audio-capture" ||
+              e.error === "network"
             ? e.error
             : "generic";
       setError({ text: t.mic_errors[key] });
@@ -858,9 +1103,18 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
 
   const avatar = (size: number, cls: string) =>
     photoUrl ? (
-      <img src={photoUrl} alt="" width={size} height={size} className={`rounded-full object-cover ${cls}`} />
+      <img
+        src={photoUrl}
+        alt=""
+        width={size}
+        height={size}
+        className={`rounded-full object-cover ${cls}`}
+      />
     ) : (
-      <span className={`grid place-items-center rounded-full bg-accent font-semibold text-white ${cls}`} style={{ width: size, height: size }}>
+      <span
+        className={`grid place-items-center rounded-full bg-accent font-semibold text-white ${cls}`}
+        style={{ width: size, height: size }}
+      >
         R
       </span>
     );
@@ -884,7 +1138,10 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
         ) : (
           <>
             {avatar(56, "h-14 w-14")}
-            <span aria-hidden="true" className="absolute -top-1 -end-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow">
+            <span
+              aria-hidden="true"
+              className="absolute -top-1 -end-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow"
+            >
               AI
             </span>
             <span
@@ -903,7 +1160,9 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
           className="chat-panel fixed bottom-24 end-5 z-50 flex max-h-[min(640px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl print:hidden"
         >
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
-            <span className={`relative shrink-0 rounded-full ${speaking ? "speaking-ring" : listening ? "listening-ring" : ""}`}>
+            <span
+              className={`relative shrink-0 rounded-full ${speaking ? "speaking-ring" : listening ? "listening-ring" : ""}`}
+            >
               {avatar(40, "h-10 w-10")}
             </span>
             <div className="min-w-0 flex-1">
@@ -937,31 +1196,54 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
               </button>
             )}
             {msgs.length > 0 && (
-              <button type="button" onClick={reset} aria-label={t.reset} title={t.reset} className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent">
+              <button
+                type="button"
+                onClick={reset}
+                aria-label={t.reset}
+                title={t.reset}
+                className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent"
+              >
                 <Renew aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
-            <button type="button" onClick={close} aria-label={t.close} className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent">
+            <button
+              type="button"
+              onClick={close}
+              aria-label={t.close}
+              className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent"
+            >
               <Close aria-hidden="true" className="h-5 w-5" />
             </button>
           </header>
 
           {!online && (
-            <p role="status" className="flex items-center gap-2 border-b border-line bg-bg px-4 py-2 text-xs text-muted">
+            <p
+              role="status"
+              className="flex items-center gap-2 border-b border-line bg-bg px-4 py-2 text-xs text-muted"
+            >
               <WifiOff aria-hidden="true" className="h-4 w-4 shrink-0" />
               {t.offline}
             </p>
           )}
 
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 text-sm" aria-live="polite" aria-busy={busy}>
+          <div
+            ref={listRef}
+            className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 text-sm"
+            aria-live="polite"
+            aria-busy={busy}
+          >
             <div className="flex gap-2">
               {avatar(28, "mt-0.5 h-7 w-7 shrink-0")}
-              <div className="rounded-2xl rounded-ss-sm bg-bg px-3 py-2">{t.hello()}</div>
+              <div className="rounded-2xl rounded-ss-sm bg-bg px-3 py-2">
+                {t.hello()}
+              </div>
             </div>
             {msgs.map((m, i) =>
               m.role === "user" ? (
                 <div key={i} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-se-sm bg-accent px-3 py-2 text-white">{m.text}</div>
+                  <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-se-sm bg-accent px-3 py-2 text-white">
+                    {m.text}
+                  </div>
                 </div>
               ) : (
                 <div key={i} className="flex gap-2">
@@ -970,7 +1252,11 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                     {m.text ? (
                       <>
                         <Rich text={m.text} />
-                        {m.status === "cut" && <p className="mt-2 text-xs italic text-muted">{t.cut}</p>}
+                        {m.status === "cut" && (
+                          <p className="mt-2 text-xs italic text-muted">
+                            {t.cut}
+                          </p>
+                        )}
                         {canSpeak && !(busy && i === msgs.length - 1) && (
                           <button
                             type="button"
@@ -983,14 +1269,27 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                             }}
                             className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition hover:border-accent hover:text-accent"
                           >
-                            {speaking ? <VoiceBars className="voice-bars-sm" /> : <VolumeUp aria-hidden="true" className="h-3.5 w-3.5" />}
+                            {speaking ? (
+                              <VoiceBars className="voice-bars-sm" />
+                            ) : (
+                              <VolumeUp
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                              />
+                            )}
                             {speaking ? t.stopListen : t.listen}
                           </button>
                         )}
-                        {m.status === "interrupted" && <p className="mt-2 text-xs italic text-muted">…</p>}
+                        {m.status === "interrupted" && (
+                          <p className="mt-2 text-xs italic text-muted">…</p>
+                        )}
                       </>
                     ) : (
-                      <span className="chat-typing inline-flex gap-1 py-1" role="status" aria-label={t.thinking}>
+                      <span
+                        className="chat-typing inline-flex gap-1 py-1"
+                        role="status"
+                        aria-label={t.thinking}
+                      >
                         <i />
                         <i />
                         <i />
@@ -1016,7 +1315,10 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
               </div>
             )}
             {error && (
-              <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-muted">
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-lg border border-line bg-bg px-3 py-2 text-xs text-muted"
+              >
                 <span>{error.text}</span>
                 {error.retry && (
                   <button
@@ -1046,7 +1348,10 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
             className="border-t border-line p-3"
           >
             {listening && (
-              <div ref={levelRef} className="voice-strip mb-2 flex items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 text-xs text-accent">
+              <div
+                ref={levelRef}
+                className="voice-strip mb-2 flex items-center gap-3 rounded-xl bg-accent-soft px-3 py-2 text-xs text-accent"
+              >
                 <VoiceBars className="voice-bars-lg" />
                 <span className="flex-1 truncate">{input || t.listening}</span>
               </div>
@@ -1063,7 +1368,11 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
                     e.preventDefault();
                     if (canSend) ask(input);
                   }
@@ -1081,10 +1390,16 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                   aria-label={listening ? t.listening : t.mic}
                   title={listening ? t.listening : t.mic}
                   className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition disabled:opacity-40 ${
-                    listening ? "chat-listening border-accent bg-accent-soft text-accent" : "border-line text-muted hover:border-accent hover:text-accent"
+                    listening
+                      ? "chat-listening border-accent bg-accent-soft text-accent"
+                      : "border-line text-muted hover:border-accent hover:text-accent"
                   }`}
                 >
-                  {listening ? <MicrophoneFilled aria-hidden="true" className="h-4 w-4" /> : <Microphone aria-hidden="true" className="h-4 w-4" />}
+                  {listening ? (
+                    <MicrophoneFilled aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <Microphone aria-hidden="true" className="h-4 w-4" />
+                  )}
                 </button>
               )}
               {busy ? (
@@ -1104,7 +1419,10 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                   aria-label={t.send}
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white transition disabled:opacity-40"
                 >
-                  <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+                  <Send
+                    aria-hidden="true"
+                    className="h-4 w-4 rtl:-scale-x-100"
+                  />
                 </button>
               )}
             </div>
@@ -1122,7 +1440,10 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                     onChange={(e) => {
                       setMicLang(e.target.value);
                       try {
-                        localStorage.setItem(`${VOICE_LANG_KEY}-${locale}`, e.target.value);
+                        localStorage.setItem(
+                          `${VOICE_LANG_KEY}-${locale}`,
+                          e.target.value,
+                        );
                       } catch {
                         /* not remembered, still used for this visit */
                       }
@@ -1130,7 +1451,11 @@ export function ChatWidget({ locale, photoUrl }: { locale: Locale; name?: string
                     className="max-w-[7.5rem] shrink-0 rounded-md border border-line bg-bg px-1.5 py-0.5 text-[11px] text-text"
                   >
                     {VOICE_LANGS.map((v) => (
-                      <option key={v.code} value={v.code} lang={v.code.slice(0, 2)}>
+                      <option
+                        key={v.code}
+                        value={v.code}
+                        lang={v.code.slice(0, 2)}
+                      >
                         🎙 {v.label}
                       </option>
                     ))}
