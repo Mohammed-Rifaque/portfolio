@@ -29,7 +29,7 @@ export function collect(c: PortfolioContent): string[] {
   [p.name, p.title, p.tagline, p.about, p.location].forEach(add);
   c.skillGroups.forEach((g) => add(g.name));
   c.experiences.forEach((e) => {
-    [e.role, e.location, e.period].forEach(add);
+    [e.role, e.location, e.period, e.parentCompany].forEach(add);
     e.highlights.forEach(add);
   });
   c.projects.forEach((pr) => [pr.title, pr.client, pr.summary, pr.details].forEach(add));
@@ -48,6 +48,7 @@ function apply(c: PortfolioContent, map: Map<string, string>): PortfolioContent 
       role: tr(e.role),
       location: tr(e.location),
       period: tr(e.period),
+      parentCompany: tr(e.parentCompany),
       highlights: e.highlights.map(tr),
     })),
     projects: c.projects.map((pr) => ({ ...pr, title: tr(pr.title), client: tr(pr.client), summary: tr(pr.summary), details: tr(pr.details) })),
