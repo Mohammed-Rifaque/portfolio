@@ -3,7 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- small local avatar */
 import {
   Close,
+  Maximize,
   Microphone,
+  Minimize,
   MicrophoneFilled,
   Renew,
   Send,
@@ -57,6 +59,7 @@ const MAX_INPUT = 600;
 const MAX_STORED = 30;
 const FIRST_BYTE_MS = 30_000;
 const STALL_MS = 20_000;
+const SLOW_MS = 7_000;
 const END = "\u001E";
 
 const T = {
@@ -72,6 +75,7 @@ const T = {
     reset: "Start over",
     close: "Close chat",
     thinking: "Typing…",
+    slow: "Still working on it, one moment…",
     retry: "Retry",
     note: "AI can make mistakes. For anything important, email me.",
     offline: "You're offline. I'll be ready as soon as you reconnect.",
@@ -107,6 +111,8 @@ const T = {
     voiceOn: "Read replies aloud",
     voiceOff: "Stop reading replies aloud",
     speaking: "Speaking…",
+    expand: "Full screen",
+    collapse: "Exit full screen",
     noVoice: (lang: string) =>
       `Your device has no ${lang} voice for reading aloud. You can still read the answer, or install a ${lang} voice in your system settings.`,
     voiceLang: "Voice input language",
@@ -132,6 +138,7 @@ const T = {
     reset: "محادثة جديدة",
     close: "إغلاق المحادثة",
     thinking: "يكتب…",
+    slow: "ما زلت أعمل على الإجابة، لحظة من فضلك…",
     retry: "إعادة المحاولة",
     note: "قد يخطئ الذكاء الاصطناعي. للأمور المهمة راسلني عبر البريد.",
     offline: "أنت غير متصل بالإنترنت. سأكون جاهزًا فور عودة الاتصال.",
@@ -164,6 +171,8 @@ const T = {
     voiceOn: "قراءة الردود بصوت عالٍ",
     voiceOff: "إيقاف قراءة الردود",
     speaking: "يتحدث…",
+    expand: "ملء الشاشة",
+    collapse: "الخروج من ملء الشاشة",
     noVoice: (lang: string) =>
       `لا يوجد صوت ${lang} على جهازك للقراءة بصوت عالٍ. يمكنك قراءة الإجابة، أو تثبيت صوت لهذه اللغة من إعدادات النظام.`,
     voiceLang: "لغة الإدخال الصوتي",
@@ -191,6 +200,12 @@ type ChatText = Widen<typeof T.en>;
 /** The main chat text in the other site languages; anything not listed falls back to English. */
 const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
   hi: {
+    interrupted: "कनेक्शन टूट गया, इसलिए यह जवाब अधूरा है।",
+    cut: "जवाब बीच में कट गया। मुझसे आगे बताने को कहें।",
+    stopped: "रोक दिया गया।",
+    left: (n: number) => `${n} अक्षर बाकी`,
+    errors: {"unavailable": "चैट अभी चालू नहीं है। कृपया मुझे ईमेल करें।", "rate_limited": "काफ़ी सवाल हो गए! कृपया कुछ मिनट रुककर फिर कोशिश करें।", "busy": "AI अभी बहुत व्यस्त है। थोड़ी देर में फिर कोशिश करें।", "timeout": "बहुत समय लग गया। कृपया फिर कोशिश करें।", "offline": "आप ऑफ़लाइन हैं। कनेक्ट होकर फिर से कोशिश करें पर टैप करें।", "network": "सर्वर तक नहीं पहुँच सके। कनेक्शन जाँचें और फिर से कोशिश करें।", "blocked": "मैं इसका जवाब नहीं दे सकता। मेरे काम, कौशल या प्रोजेक्ट्स के बारे में पूछें।", "empty": "इस बार जवाब नहीं मिला। कृपया फिर कोशिश करें।", "too_long": "संदेश बहुत लंबा है। कृपया छोटा करें।", "generic": "कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।"},
+    mic_errors: {"denied": "माइक्रोफ़ोन की अनुमति नहीं मिली। आप टाइप कर सकते हैं।", "no-speech": "कुछ सुनाई नहीं दिया। माइक पर टैप करके फिर कोशिश करें।", "audio-capture": "कोई माइक्रोफ़ोन नहीं मिला। आप टाइप कर सकते हैं।", "network": "आवाज़ से पूछने के लिए इंटरनेट चाहिए।", "generic": "आवाज़ इनपुट रुक गया। आप टाइप कर सकते हैं।"},
     noVoice: (lang: string) =>
       `आपके डिवाइस पर पढ़कर सुनाने के लिए ${lang} आवाज़ नहीं है। आप जवाब पढ़ सकते हैं, या सिस्टम सेटिंग्स में ${lang} आवाज़ इंस्टॉल कर सकते हैं।`,
     open: "Rifaq.ai से चैट करें, मेरा AI सहायक",
@@ -203,6 +218,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     reset: "नई बातचीत",
     close: "चैट बंद करें",
     thinking: "लिख रहा है…",
+    slow: "अभी जवाब तैयार हो रहा है, एक पल…",
     retry: "फिर से कोशिश करें",
     note: "AI गलती कर सकता है। ज़रूरी बातों के लिए मुझे ईमेल करें।",
     offline: "आप ऑफ़लाइन हैं। कनेक्ट होते ही मैं तैयार रहूँगा।",
@@ -212,6 +228,8 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "आवाज़ से पूछें",
     listening: "सुन रहा हूँ… रोकने के लिए टैप करें",
     speaking: "बोल रहा है…",
+    expand: "फ़ुल स्क्रीन",
+    collapse: "फ़ुल स्क्रीन से बाहर",
     suggestions: [
       "आपने कौन से प्रोजेक्ट बनाए हैं?",
       "आपका टेक स्टैक क्या है?",
@@ -220,6 +238,12 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     ],
   },
   ur: {
+    interrupted: "کنکشن ٹوٹ گیا، اس لیے یہ جواب نامکمل ہے۔",
+    cut: "جواب درمیان میں کٹ گیا۔ مجھ سے آگے بتانے کو کہیں۔",
+    stopped: "روک دیا گیا۔",
+    left: (n: number) => `${n} حروف باقی`,
+    errors: {"unavailable": "چیٹ ابھی دستیاب نہیں۔ براہ کرم مجھے ای میل کریں۔", "rate_limited": "کافی سوال ہو گئے! چند منٹ بعد دوبارہ کوشش کریں۔", "busy": "AI ابھی بہت مصروف ہے۔ تھوڑی دیر بعد کوشش کریں۔", "timeout": "بہت وقت لگ گیا۔ دوبارہ کوشش کریں۔", "offline": "آپ آف لائن ہیں۔ کنکشن بحال کر کے دوبارہ کوشش پر ٹیپ کریں۔", "network": "سرور تک رسائی نہیں ہو سکی۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔", "blocked": "میں اس کا جواب نہیں دے سکتا۔ میرے کام، مہارتوں یا پروجیکٹس کے بارے میں پوچھیں۔", "empty": "اس بار جواب نہیں ملا۔ دوبارہ کوشش کریں۔", "too_long": "پیغام بہت لمبا ہے۔ براہ کرم مختصر کریں۔", "generic": "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔"},
+    mic_errors: {"denied": "مائیکروفون کی اجازت نہیں ملی۔ آپ ٹائپ کر سکتے ہیں۔", "no-speech": "کچھ سنائی نہیں دیا۔ مائیک پر ٹیپ کر کے دوبارہ کوشش کریں۔", "audio-capture": "کوئی مائیکروفون نہیں ملا۔ آپ ٹائپ کر سکتے ہیں۔", "network": "آواز سے پوچھنے کے لیے انٹرنیٹ درکار ہے۔", "generic": "آواز کا ان پٹ رک گیا۔ آپ ٹائپ کر سکتے ہیں۔"},
     noVoice: (lang: string) =>
       `آپ کے آلے پر بلند آواز میں پڑھنے کے لیے ${lang} آواز موجود نہیں۔ آپ جواب پڑھ سکتے ہیں، یا سسٹم سیٹنگز میں ${lang} آواز انسٹال کر سکتے ہیں۔`,
     open: "Rifaq.ai سے بات کریں، میرا AI معاون",
@@ -232,6 +256,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     reset: "نئی گفتگو",
     close: "چیٹ بند کریں",
     thinking: "لکھ رہا ہے…",
+    slow: "جواب تیار ہو رہا ہے، ایک لمحہ…",
     retry: "دوبارہ کوشش کریں",
     note: "AI غلطی کر سکتا ہے۔ اہم باتوں کے لیے مجھے ای میل کریں۔",
     offline: "آپ آف لائن ہیں۔ رابطہ بحال ہوتے ہی میں تیار ہوں گا۔",
@@ -241,6 +266,8 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "آواز سے پوچھیں",
     listening: "سن رہا ہوں… روکنے کے لیے ٹیپ کریں",
     speaking: "بول رہا ہے…",
+    expand: "فل اسکرین",
+    collapse: "فل اسکرین سے باہر",
     suggestions: [
       "آپ نے کون سے منصوبے بنائے ہیں؟",
       "آپ کون سی ٹیکنالوجیز استعمال کرتے ہیں؟",
@@ -249,6 +276,12 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     ],
   },
   ta: {
+    interrupted: "இணைப்பு துண்டிக்கப்பட்டதால் இந்தப் பதில் முழுமையாக இல்லை.",
+    cut: "பதில் பாதியில் நின்றுவிட்டது. தொடரச் சொல்லுங்கள்.",
+    stopped: "நிறுத்தப்பட்டது.",
+    left: (n: number) => `${n} எழுத்துகள் மீதம்`,
+    errors: {"unavailable": "அரட்டை இப்போது இயக்கத்தில் இல்லை. எனக்கு மின்னஞ்சல் அனுப்புங்கள்.", "rate_limited": "நிறைய கேள்விகள்! சில நிமிடங்கள் கழித்து மீண்டும் முயலுங்கள்.", "busy": "AI இப்போது மிகவும் பிஸியாக உள்ளது. சிறிது நேரத்தில் மீண்டும் முயலுங்கள்.", "timeout": "அதிக நேரம் ஆனது. மீண்டும் முயலுங்கள்.", "offline": "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். இணைந்த பின் மீண்டும் முயற்சியைத் தட்டுங்கள்.", "network": "சர்வரை அணுக முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.", "blocked": "அதற்கு என்னால் பதில் சொல்ல முடியாது. என் பணி, திறன்கள் அல்லது ப்ராஜெக்ட்கள் பற்றிக் கேளுங்கள்.", "empty": "இந்த முறை பதில் கிடைக்கவில்லை. மீண்டும் முயலுங்கள்.", "too_long": "செய்தி மிக நீளமாக உள்ளது. சுருக்குங்கள்.", "generic": "ஏதோ தவறு நடந்தது. மீண்டும் முயலுங்கள்."},
+    mic_errors: {"denied": "மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. தட்டச்சு செய்யலாம்.", "no-speech": "எதுவும் கேட்கவில்லை. மைக்கைத் தட்டி மீண்டும் முயலுங்கள்.", "audio-capture": "மைக்ரோஃபோன் இல்லை. தட்டச்சு செய்யலாம்.", "network": "குரல் உள்ளீட்டுக்கு இணைய இணைப்பு தேவை.", "generic": "குரல் உள்ளீடு நின்றது. தட்டச்சு செய்யலாம்."},
     noVoice: (lang: string) =>
       `உங்கள் சாதனத்தில் ${lang} குரல் இல்லை. பதிலைப் படிக்கலாம், அல்லது சிஸ்டம் அமைப்புகளில் ${lang} குரலை நிறுவலாம்.`,
     open: "Rifaq.ai உடன் அரட்டை, என் AI உதவியாளர்",
@@ -261,6 +294,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     reset: "புதிய உரையாடல்",
     close: "அரட்டையை மூடு",
     thinking: "தட்டச்சு செய்கிறது…",
+    slow: "பதில் தயாராகிறது, ஒரு நொடி…",
     retry: "மீண்டும் முயற்சி",
     note: "AI தவறு செய்யலாம். முக்கியமானவற்றுக்கு எனக்கு மின்னஞ்சல் அனுப்புங்கள்.",
     offline: "நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். இணைப்பு வந்ததும் தயாராக இருப்பேன்.",
@@ -270,6 +304,8 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "குரலில் கேளுங்கள்",
     listening: "கேட்கிறேன்… நிறுத்த தட்டவும்",
     speaking: "பேசுகிறது…",
+    expand: "முழுத் திரை",
+    collapse: "முழுத் திரையிலிருந்து வெளியேறு",
     suggestions: [
       "நீங்கள் என்ன திட்டங்களை உருவாக்கியுள்ளீர்கள்?",
       "உங்கள் தொழில்நுட்பங்கள் என்ன?",
@@ -278,6 +314,12 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     ],
   },
   ml: {
+    interrupted: "കണക്ഷൻ മുറിഞ്ഞതിനാൽ ഈ ഉത്തരം പൂർണമല്ല.",
+    cut: "ഉത്തരം പകുതിയിൽ നിന്നു. തുടരാൻ പറയൂ.",
+    stopped: "നിർത്തി.",
+    left: (n: number) => `${n} അക്ഷരങ്ങൾ ബാക്കി`,
+    errors: {"unavailable": "ചാറ്റ് ഇപ്പോൾ ലഭ്യമല്ല. എനിക്ക് ഇമെയിൽ ചെയ്യൂ.", "rate_limited": "ഒരുപാട് ചോദ്യങ്ങളായി! കുറച്ച് മിനിറ്റ് കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കൂ.", "busy": "AI ഇപ്പോൾ വളരെ തിരക്കിലാണ്. അൽപ്പം കഴിഞ്ഞ് ശ്രമിക്കൂ.", "timeout": "ഒരുപാട് സമയമെടുത്തു. വീണ്ടും ശ്രമിക്കൂ.", "offline": "നിങ്ങൾ ഓഫ്‌ലൈനാണ്. കണക്റ്റ് ചെയ്ത് വീണ്ടും ശ്രമിക്കുക ടാപ്പ് ചെയ്യൂ.", "network": "സെർവറിലെത്താനായില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കൂ.", "blocked": "അതിന് ഉത്തരം നൽകാനാവില്ല. എന്റെ ജോലി, കഴിവുകൾ, പ്രോജക്റ്റുകൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ.", "empty": "ഇത്തവണ ഉത്തരം കിട്ടിയില്ല. വീണ്ടും ശ്രമിക്കൂ.", "too_long": "സന്ദേശം വളരെ നീളമുള്ളതാണ്. ചുരുക്കൂ.", "generic": "എന്തോ പിഴവ് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കൂ."},
+    mic_errors: {"denied": "മൈക്രോഫോൺ അനുമതി ലഭിച്ചില്ല. ടൈപ്പ് ചെയ്യാം.", "no-speech": "ഒന്നും കേട്ടില്ല. മൈക്ക് ടാപ്പ് ചെയ്ത് വീണ്ടും ശ്രമിക്കൂ.", "audio-capture": "മൈക്രോഫോൺ കണ്ടെത്തിയില്ല. ടൈപ്പ് ചെയ്യാം.", "network": "ശബ്ദ ഇൻപുട്ടിന് ഇന്റർനെറ്റ് വേണം.", "generic": "ശബ്ദ ഇൻപുട്ട് നിന്നു. ടൈപ്പ് ചെയ്യാം."},
     noVoice: (lang: string) =>
       `നിങ്ങളുടെ ഉപകരണത്തിൽ ${lang} ശബ്ദം ഇല്ല. മറുപടി വായിക്കാം, അല്ലെങ്കിൽ സിസ്റ്റം സെറ്റിംഗ്സിൽ ${lang} ശബ്ദം ഇൻസ്റ്റാൾ ചെയ്യാം.`,
     open: "Rifaq.ai-യുമായി ചാറ്റ് ചെയ്യുക, എന്റെ AI സഹായി",
@@ -290,6 +332,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     reset: "പുതിയ സംഭാഷണം",
     close: "ചാറ്റ് അടയ്ക്കുക",
     thinking: "ടൈപ്പ് ചെയ്യുന്നു…",
+    slow: "മറുപടി തയ്യാറാകുന്നു, ഒരു നിമിഷം…",
     retry: "വീണ്ടും ശ്രമിക്കുക",
     note: "AI തെറ്റുകൾ വരുത്താം. പ്രധാന കാര്യങ്ങൾക്ക് എനിക്ക് ഇമെയിൽ ചെയ്യൂ.",
     offline: "നിങ്ങൾ ഓഫ്‌ലൈനിലാണ്. കണക്ഷൻ തിരികെ വന്നാലുടൻ ഞാൻ തയ്യാർ.",
@@ -299,6 +342,8 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "ശബ്ദത്തിൽ ചോദിക്കൂ",
     listening: "കേൾക്കുന്നു… നിർത്താൻ ടാപ്പ് ചെയ്യുക",
     speaking: "സംസാരിക്കുന്നു…",
+    expand: "പൂർണ്ണ സ്ക്രീൻ",
+    collapse: "പൂർണ്ണ സ്ക്രീനിൽ നിന്ന് പുറത്തുകടക്കുക",
     suggestions: [
       "നിങ്ങൾ ഏതൊക്കെ പ്രോജക്ടുകൾ ചെയ്തിട്ടുണ്ട്?",
       "നിങ്ങളുടെ ടെക് സ്റ്റാക്ക് എന്താണ്?",
@@ -307,6 +352,12 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     ],
   },
   kn: {
+    interrupted: "ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದ್ದರಿಂದ ಈ ಉತ್ತರ ಅಪೂರ್ಣವಾಗಿದೆ.",
+    cut: "ಉತ್ತರ ಅರ್ಧದಲ್ಲಿ ನಿಂತಿತು. ಮುಂದುವರಿಸಲು ಹೇಳಿ.",
+    stopped: "ನಿಲ್ಲಿಸಲಾಗಿದೆ.",
+    left: (n: number) => `${n} ಅಕ್ಷರಗಳು ಉಳಿದಿವೆ`,
+    errors: {"unavailable": "ಚಾಟ್ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ.", "rate_limited": "ತುಂಬಾ ಪ್ರಶ್ನೆಗಳು! ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "busy": "AI ಈಗ ತುಂಬಾ ಬ್ಯುಸಿಯಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಪ್ರಯತ್ನಿಸಿ.", "timeout": "ತುಂಬಾ ಸಮಯ ತೆಗೆದುಕೊಂಡಿತು. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "offline": "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಸಂಪರ್ಕಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಒತ್ತಿ.", "network": "ಸರ್ವರ್ ತಲುಪಲಾಗಲಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "blocked": "ಅದಕ್ಕೆ ಉತ್ತರಿಸಲಾರೆ. ನನ್ನ ಕೆಲಸ, ಕೌಶಲಗಳು ಅಥವಾ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳ ಬಗ್ಗೆ ಕೇಳಿ.", "empty": "ಈ ಬಾರಿ ಉತ್ತರ ಸಿಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "too_long": "ಸಂದೇಶ ತುಂಬಾ ಉದ್ದವಾಗಿದೆ. ಚಿಕ್ಕದಾಗಿಸಿ.", "generic": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."},
+    mic_errors: {"denied": "ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ಸಿಗಲಿಲ್ಲ. ಟೈಪ್ ಮಾಡಬಹುದು.", "no-speech": "ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮೈಕ್ ಒತ್ತಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "audio-capture": "ಮೈಕ್ರೊಫೋನ್ ಸಿಗಲಿಲ್ಲ. ಟೈಪ್ ಮಾಡಬಹುದು.", "network": "ಧ್ವನಿ ಇನ್‌ಪುಟ್‌ಗೆ ಇಂಟರ್ನೆಟ್ ಬೇಕು.", "generic": "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ನಿಂತಿತು. ಟೈಪ್ ಮಾಡಬಹುದು."},
     noVoice: (lang: string) =>
       `ನಿಮ್ಮ ಸಾಧನದಲ್ಲಿ ${lang} ಧ್ವನಿ ಇಲ್ಲ. ಉತ್ತರವನ್ನು ಓದಬಹುದು, ಅಥವಾ ಸಿಸ್ಟಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ${lang} ಧ್ವನಿಯನ್ನು ಸ್ಥಾಪಿಸಬಹುದು.`,
     open: "Rifaq.ai ಜೊತೆ ಚಾಟ್ ಮಾಡಿ, ನನ್ನ AI ಸಹಾಯಕ",
@@ -319,6 +370,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     reset: "ಹೊಸ ಸಂಭಾಷಣೆ",
     close: "ಚಾಟ್ ಮುಚ್ಚಿ",
     thinking: "ಟೈಪ್ ಮಾಡುತ್ತಿದೆ…",
+    slow: "ಉತ್ತರ ಸಿದ್ಧವಾಗುತ್ತಿದೆ, ಒಂದು ಕ್ಷಣ…",
     retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     note: "AI ತಪ್ಪು ಮಾಡಬಹುದು. ಮುಖ್ಯ ವಿಷಯಗಳಿಗೆ ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ.",
     offline: "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ. ಸಂಪರ್ಕ ಮರಳಿದ ತಕ್ಷಣ ನಾನು ಸಿದ್ಧ.",
@@ -328,6 +380,8 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     mic: "ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ",
     listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ… ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
     speaking: "ಮಾತನಾಡುತ್ತಿದೆ…",
+    expand: "ಪೂರ್ಣ ಪರದೆ",
+    collapse: "ಪೂರ್ಣ ಪರದೆಯಿಂದ ಹೊರಬನ್ನಿ",
     suggestions: [
       "ನೀವು ಯಾವ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳನ್ನು ಮಾಡಿದ್ದೀರಿ?",
       "ನಿಮ್ಮ ಟೆಕ್ ಸ್ಟ್ಯಾಕ್ ಏನು?",
@@ -412,6 +466,7 @@ const VOICE_LANGS = [
   { code: "kn-IN", label: "ಕನ್ನಡ" },
 ] as const;
 const VOICE_LANG_KEY = "rifaq-ai-voice-lang";
+const VOICE_ON_KEY = "rifaq-ai-voice"; // "off" once the visitor mutes read-aloud
 const LANG_NAMES: Record<string, string> = {
   ar: "Arabic",
   hi: "Hindi",
@@ -645,6 +700,7 @@ class ChatError extends Error {
 
 export function ChatWidget({
   locale,
+  name = "",
   photoUrl,
 }: {
   locale: Locale;
@@ -661,12 +717,22 @@ export function ChatWidget({
     null,
   );
   const [notice, setNotice] = useState("");
+  // True when an answer hasn't started after a few seconds, so the wait doesn't feel stuck.
+  const [slow, setSlow] = useState(false);
   const [listening, setListening] = useState(false);
-  const [voice, setVoice] = useState(false);
+  // Replies are read aloud by default; muting is remembered across visits.
+  const [voice, setVoice] = useState(true);
+  const avatarRef = useRef<HTMLSpanElement>(null);
+  const pulseRaf = useRef(0);
+  const audioCtx = useRef<AudioContext | null>(null);
   const [micLang, setMicLang] = useState<string>(
     VOICE_LANGS.find((v) => v.code.startsWith(locale + "-"))?.code ?? "en-US",
   );
   const [speaking, setSpeaking] = useState(false);
+  // Full-screen mode: a large talking avatar beside the conversation.
+  const [max, setMax] = useState(false);
+  // Last time real speech gave us a signal (word boundary or audio level); see the talking fallback below.
+  const lastSignal = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbort = useRef<AbortController | null>(null);
   const levelRef = useRef<HTMLDivElement>(null);
@@ -695,6 +761,7 @@ export function ChatWidget({
     try {
       // Remembered per page language, so the Malayalam page listens in Malayalam even if you
       // picked Urdu on another page earlier.
+      if (localStorage.getItem(VOICE_ON_KEY) === "off") setVoice(false);
       const saved = localStorage.getItem(`${VOICE_LANG_KEY}-${locale}`);
       if (saved && VOICE_LANGS.some((v) => v.code === saved)) setMicLang(saved);
       else if (locale === "en") {
@@ -754,8 +821,58 @@ export function ChatWidget({
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [msgs, busy, error]);
 
-  function speak(text: string) {
-    if (!canSpeak) return;
+  /** Drives the header avatar's "speaking" glow: 0 = quiet, 1 = loud. */
+  function setLevel(v: number) {
+    // Set on the panel so every avatar inside (header and the big full-screen one) moves its mouth.
+    panelRef.current?.style.setProperty("--level", v.toFixed(3));
+  }
+  /** Speech synthesis has no audio stream to measure, so each spoken word gives the avatar a pulse that decays. */
+  function pulse(amp: number | Event = 1) {
+    let v = typeof amp === "number" ? amp : 1;
+    if (typeof amp !== "number") lastSignal.current = performance.now();
+    cancelAnimationFrame(pulseRaf.current);
+    const step = () => {
+      v *= 0.88;
+      setLevel(v);
+      if (v > 0.02) pulseRaf.current = requestAnimationFrame(step);
+    };
+    step();
+  }
+  /** Real loudness for cloud audio, read with an AnalyserNode while it plays. */
+  function meter(audio: HTMLAudioElement) {
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = (audioCtx.current ??= new Ctx());
+      void ctx.resume();
+      const src = ctx.createMediaElementSource(audio);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      analyser.connect(ctx.destination);
+      const data = new Uint8Array(analyser.fftSize);
+      const tick = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (const x of data) sum += ((x - 128) / 128) ** 2;
+        setLevel(Math.min(1, Math.sqrt(sum / data.length) * 5));
+        lastSignal.current = performance.now();
+        if (!audio.paused && !audio.ended) pulseRaf.current = requestAnimationFrame(tick);
+        else setLevel(0);
+      };
+      audio.addEventListener("play", () => {
+        cancelAnimationFrame(pulseRaf.current);
+        tick();
+      });
+    } catch {
+      /* no Web Audio: the avatar keeps its plain speaking ring */
+    }
+  }
+
+  function speak(text: string, source: "gemini" | "local" = "gemini") {
+    if (!canSpeak) {
+      if (source !== "local") cloudSpeak(text, replyLang(text, locale));
+      return;
+    }
     speechSynthesis.cancel();
     const say = () => {
       const lang = replyLang(text, locale);
@@ -767,8 +884,9 @@ export function ChatWidget({
       // No voice installed for this language (e.g. Malayalam or Urdu on many Macs): an English
       // voice would read it as gibberish, so say so instead.
       if (!v && lang !== "en") {
-        // No local voice: ask the server (Gemini text-to-speech) for real audio instead.
-        cloudSpeak(text, lang);
+        // No device voice for this language. Model replies can use the server's Gemini voice;
+        // content-only replies (Gemini unavailable) stay silent rather than read with a wrong accent.
+        if (source !== "local") cloudSpeak(text, lang);
         return;
       }
       const parts = speechChunks(text);
@@ -777,7 +895,11 @@ export function ChatWidget({
         u.lang = v?.lang ?? lang;
         if (v) u.voice = v;
         if (i === 0) u.onstart = () => setSpeaking(true);
-        if (i === parts.length - 1) u.onend = () => setSpeaking(false);
+        if (i === parts.length - 1) u.onend = () => {
+          setSpeaking(false);
+          setLevel(0);
+        };
+        u.onboundary = pulse;
         u.onerror = () => setSpeaking(false);
         speechSynthesis.speak(u);
       });
@@ -810,10 +932,13 @@ export function ChatWidget({
         URL.revokeObjectURL(url);
       };
       track("chat_voice", { kind: "tts_cloud", lang });
+      meter(audio);
       await audio.play();
     } catch (e) {
       setSpeaking(false);
-      if ((e as Error).name !== "AbortError")
+      setLevel(0);
+      // NotAllowedError = the browser blocked autoplay; the reply's Listen button still works.
+      if ((e as Error).name !== "AbortError" && (e as Error).name !== "NotAllowedError")
         setError({ text: t.noVoice(LANG_NAMES[lang] ?? lang) });
     }
   }
@@ -823,6 +948,8 @@ export function ChatWidget({
     ttsAbort.current?.abort();
     audioRef.current?.pause();
     if (canSpeak) speechSynthesis.cancel();
+    cancelAnimationFrame(pulseRaf.current);
+    setLevel(0);
     setSpeaking(false);
   }
 
@@ -866,8 +993,11 @@ export function ChatWidget({
       job.reason = "timeout";
       ctrl.abort();
     }, FIRST_BYTE_MS);
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
     const bump = () => {
       clearTimeout(timer);
+      clearTimeout(slowTimer);
+      setSlow(false);
       timer = setTimeout(() => {
         job.reason = "timeout";
         ctrl.abort();
@@ -916,8 +1046,11 @@ export function ChatWidget({
       const [body, trailer] = raw.split(END);
       text = body.trim();
       let status = "ok";
+      let source: "gemini" | "local" = "gemini";
       try {
-        status = trailer ? JSON.parse(trailer).status : "interrupted"; // no trailer = stream ended early
+        const info = trailer ? JSON.parse(trailer) : null;
+        status = info ? info.status : "interrupted"; // no trailer = stream ended early
+        if (info?.source === "local") source = "local";
       } catch {
         status = "interrupted";
       }
@@ -933,7 +1066,7 @@ export function ChatWidget({
               : "ok";
       show(final);
       if (final === "interrupted") setError({ text: t.interrupted, retry: q });
-      if ((voice || opts.speak) && final !== "interrupted") speak(text);
+      if ((voice || opts.speak || max) && final !== "interrupted") speak(text, source);
     } catch (e) {
       const reason = job.reason;
       const code: ErrCode =
@@ -981,6 +1114,8 @@ export function ChatWidget({
       }
     } finally {
       clearTimeout(timer);
+      clearTimeout(slowTimer);
+      setSlow(false);
       if (abortRef.current === job) abortRef.current = null;
       setBusy(false);
     }
@@ -1088,6 +1223,18 @@ export function ChatWidget({
     }
   }
 
+  // Other parts of the page (e.g. the contact section) can open the chat with this event.
+  useEffect(() => {
+    const onOpen = () => {
+      track("chat_open", { page: location.pathname, from: "page" });
+      setOpen(true);
+    };
+    window.addEventListener("rifaq:open-chat", onOpen);
+    // The installed app's "Chat" shortcut opens /en?chat=1.
+    if (new URLSearchParams(location.search).has("chat")) onOpen();
+    return () => window.removeEventListener("rifaq:open-chat", onOpen);
+  }, []);
+
   // Keyboard: Esc closes (and stops everything).
   useEffect(() => {
     if (!open) return;
@@ -1119,15 +1266,38 @@ export function ChatWidget({
     };
   }, [open]);
 
-  const avatar = (size: number, cls: string) =>
+  // Some voices never send word boundaries: while speaking with no real signal, keep the mouth moving
+  // with syllable-like pulses so the avatar still talks.
+  useEffect(() => {
+    if (!speaking) return;
+    const panel = panelRef.current;
+    const id = window.setInterval(() => {
+      if (performance.now() - lastSignal.current > 320) pulse(0.45 + Math.random() * 0.55);
+    }, 170);
+    return () => {
+      window.clearInterval(id);
+      panel?.style.setProperty("--level", "0");
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pulse only touches refs
+  }, [speaking]);
+
+  const avatar = (size: number, cls: string, talk = false) =>
     photoUrl ? (
-      <img
-        src={photoUrl}
-        alt=""
-        width={size}
-        height={size}
-        className={`rounded-full object-cover ${cls}`}
-      />
+      talk ? (
+        <span className={`relative block overflow-hidden rounded-full ${cls}`}>
+          <img src={photoUrl} alt="" width={size} height={size} className="h-full w-full object-cover" />
+          {/* Lip sync: a mouth over the avatar's lips that opens with the voice level (--level). */}
+          <span aria-hidden="true" className="avatar-mouth" />
+        </span>
+      ) : (
+        <img
+          src={photoUrl}
+          alt=""
+          width={size}
+          height={size}
+          className={`rounded-full object-cover ${cls}`}
+        />
+      )
     ) : (
       <span
         className={`grid place-items-center rounded-full bg-accent font-semibold text-white ${cls}`}
@@ -1176,13 +1346,31 @@ export function ChatWidget({
           id="chat-panel"
           role="dialog"
           aria-label={t.title}
-          className="chat-panel fixed bottom-24 end-5 z-50 flex max-h-[min(640px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl print:hidden"
+          className={
+            max
+              ? "chat-panel chat-max fixed inset-2 z-[95] flex flex-col overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl sm:inset-6 md:flex-row print:hidden"
+              : "chat-panel fixed bottom-24 end-5 z-50 flex max-h-[min(640px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl print:hidden"
+          }
         >
+          {max && (
+            <div className="chat-stage relative flex shrink-0 flex-col items-center justify-center gap-4 border-b border-line p-6 text-center md:w-[44%] md:border-b-0 md:border-e md:p-10">
+              <span className={`chat-avatar chat-avatar-big relative rounded-full ${speaking ? "is-speaking" : listening ? "listening-ring" : ""}`}>
+                {avatar(320, "h-36 w-36 sm:h-52 sm:w-52 md:h-72 md:w-72", true)}
+              </span>
+              <p className="font-display mt-2 text-xl font-medium sm:text-2xl">{name}</p>
+              <p className="flex min-h-6 items-center gap-2 text-sm text-muted" aria-hidden="true">
+                {speaking && <VoiceBars className="voice-bars-sm" />}
+                {listening ? t.listening : speaking ? t.speaking : t.subtitle}
+              </p>
+            </div>
+          )}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
             <span
-              className={`relative shrink-0 rounded-full ${speaking ? "speaking-ring" : listening ? "listening-ring" : ""}`}
+              ref={avatarRef}
+              className={`chat-avatar relative shrink-0 rounded-full ${speaking ? "is-speaking" : listening ? "listening-ring" : ""}`}
             >
-              {avatar(40, "h-10 w-10")}
+              {avatar(40, "h-10 w-10", true)}
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-display truncate font-semibold">{t.title}</h2>
@@ -1197,8 +1385,14 @@ export function ChatWidget({
                   if (voice) {
                     speechSynthesis.cancel();
                     setSpeaking(false);
+                    stopVoice();
                   } else track("chat_voice", { kind: "tts_on" });
                   setVoice(!voice);
+                  try {
+                    localStorage.setItem(VOICE_ON_KEY, voice ? "off" : "on");
+                  } catch {
+                    /* not remembered */
+                  }
                 }}
                 aria-pressed={voice}
                 aria-label={voice ? t.voiceOff : t.voiceOn}
@@ -1225,6 +1419,16 @@ export function ChatWidget({
                 <Renew aria-hidden="true" className="h-4 w-4" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setMax((m) => !m)}
+              aria-pressed={max}
+              aria-label={max ? t.collapse : t.expand}
+              title={max ? t.collapse : t.expand}
+              className="rounded-full p-2 text-muted hover:bg-bg hover:text-accent"
+            >
+              {max ? <Minimize aria-hidden="true" className="h-4 w-4" /> : <Maximize aria-hidden="true" className="h-4 w-4" />}
+            </button>
             <button
               type="button"
               onClick={close}
@@ -1304,14 +1508,18 @@ export function ChatWidget({
                         )}
                       </>
                     ) : (
-                      <span
-                        className="chat-typing inline-flex gap-1 py-1"
-                        role="status"
-                        aria-label={t.thinking}
-                      >
-                        <i />
-                        <i />
-                        <i />
+                      <span role="status" className="flex items-center gap-2">
+                        <span
+                          className="chat-typing inline-flex gap-1 py-1"
+                          aria-label={t.thinking}
+                        >
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                        {slow && (
+                          <span className="text-xs text-muted">{t.slow}</span>
+                        )}
                       </span>
                     )}
                   </div>
@@ -1492,8 +1700,10 @@ export function ChatWidget({
               </p>
             </div>
           </form>
+          </div>
         </section>
       )}
+      {open && max && <div aria-hidden="true" className="fixed inset-0 z-[94] bg-bg/70 backdrop-blur-sm print:hidden" />}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { requireUser } from "@/auth";
 import { requireDb } from "@/lib/db";
 import { can } from "@/lib/rbac";
 import { deleteMessage, setStatus } from "./actions";
+import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 
 export const metadata = { title: "Messages" };
 
@@ -72,13 +73,13 @@ export default async function MessagesPage({
             {counts?.total ?? 0}. Times in UTC.
           </p>
         </div>
-        <nav className="flex gap-1 rounded-full border border-line bg-surface p-1 text-sm">
+        <nav aria-label="Filter messages" className="flex w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 text-sm sm:w-auto">
           {FILTERS.map((x) => (
             <Link
               key={x.key}
               href={`/admin/messages${x.key === "inbox" ? "" : `?f=${x.key}`}`}
               aria-current={f === x.key ? "page" : undefined}
-              className={`rounded-full px-3 py-1 ${f === x.key ? "bg-accent text-bg" : "text-muted hover:text-text"}`}
+              className={`inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 sm:min-h-8 sm:flex-none ${f === x.key ? "bg-accent text-bg" : "text-muted hover:text-text"}`}
             >
               {x.label}
             </Link>
@@ -87,7 +88,7 @@ export default async function MessagesPage({
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-2xl border border-line bg-surface p-10 text-center text-sm text-muted">
+        <p className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-muted">
           No messages here yet.
         </p>
       ) : (
@@ -103,11 +104,11 @@ export default async function MessagesPage({
             return (
               <li
                 key={m.id}
-                className={`rounded-2xl border bg-surface p-5 ${m.status === "new" ? "border-accent" : "border-line"}`}
+                className={`min-w-0 rounded-xl border bg-surface p-4 sm:p-5 ${m.status === "new" ? "border-accent" : "border-line"}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium">
+                    <p className="break-words font-medium">
                       {m.status === "new" && (
                         <span
                           className="me-2 inline-block h-2 w-2 rounded-full bg-accent align-middle"
@@ -118,7 +119,7 @@ export default async function MessagesPage({
                       {m.email && (
                         <a
                           href={`mailto:${m.email}?subject=${encodeURIComponent("Re: your message")}`}
-                          className="text-accent underline-offset-2 hover:underline"
+                          className="break-all text-accent underline-offset-2 hover:underline"
                         >
                           {m.email}
                         </a>
@@ -138,7 +139,7 @@ export default async function MessagesPage({
                         <form action={setStatus}>
                           <input type="hidden" name="id" value={m.id} />
                           <input type="hidden" name="status" value="read" />
-                          <button className="rounded-full border border-line px-3 py-1 hover:border-accent hover:text-accent">
+                          <button className="min-h-11 rounded-full border border-line px-3 hover:border-accent hover:text-accent sm:min-h-8">
                             Mark read
                           </button>
                         </form>
@@ -147,7 +148,7 @@ export default async function MessagesPage({
                         <form action={setStatus}>
                           <input type="hidden" name="id" value={m.id} />
                           <input type="hidden" name="status" value="new" />
-                          <button className="rounded-full border border-line px-3 py-1 hover:border-accent hover:text-accent">
+                          <button className="min-h-11 rounded-full border border-line px-3 hover:border-accent hover:text-accent sm:min-h-8">
                             Mark unread
                           </button>
                         </form>
@@ -156,16 +157,19 @@ export default async function MessagesPage({
                         <form action={setStatus}>
                           <input type="hidden" name="id" value={m.id} />
                           <input type="hidden" name="status" value="archived" />
-                          <button className="rounded-full border border-line px-3 py-1 hover:border-accent hover:text-accent">
+                          <button className="min-h-11 rounded-full border border-line px-3 hover:border-accent hover:text-accent sm:min-h-8">
                             Archive
                           </button>
                         </form>
                       )}
                       <form action={deleteMessage}>
                         <input type="hidden" name="id" value={m.id} />
-                        <button className="rounded-full border border-line px-3 py-1 text-red-500 hover:border-red-500">
+                        <ConfirmSubmit
+                          message={`Delete this message from ${m.name || m.email || "this sender"} permanently? This can't be undone.`}
+                          className="min-h-11 rounded-full border border-line px-3 text-red-600 hover:border-red-600 dark:text-red-400 sm:min-h-8"
+                        >
                           Delete
-                        </button>
+                        </ConfirmSubmit>
                       </form>
                     </div>
                   )}
@@ -212,7 +216,7 @@ export default async function MessagesPage({
                   </div>
                   <div>
                     <dt className="inline">Page: </dt>
-                    <dd className="inline text-text">{m.page || "—"}</dd>
+                    <dd className="inline break-all text-text">{m.page || "—"}</dd>
                   </div>
                   <div>
                     <dt className="inline">Came from: </dt>

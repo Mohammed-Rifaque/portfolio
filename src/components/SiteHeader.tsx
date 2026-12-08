@@ -1,5 +1,5 @@
 import { Logo } from "@/components/Logo";
-import Link from "next/link";
+import { SectionNav } from "@/components/SectionNav";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -7,7 +7,7 @@ import { getLanguageSettings, type Profile, type Resume } from "@/lib/content";
 import { getPageLinks } from "@/lib/pages";
 import { LOCALES, ui, type Locale } from "@/lib/i18n";
 
-const sections = ["about", "skills", "experience", "work", "contact"] as const;
+const sections = ["about", "experience", "work", "skills", "contact"] as const;
 
 /**
  * Shared site header. On the home page the menu jumps to sections; on other pages
@@ -45,7 +45,7 @@ export async function SiteHeader({
       </a>
       <header className="sticky top-0 z-20 border-b border-line/70 bg-bg/80 backdrop-blur">
         <nav
-          aria-label="Main"
+          aria-label={t.landmarks.main}
           className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6"
         >
           <a
@@ -54,29 +54,22 @@ export async function SiteHeader({
           >
             <Logo name={profile.name} />
           </a>
-          <div className="flex items-center gap-1 sm:gap-2">
-            <ul className="hidden items-center gap-1 md:flex">
-              {sections.map((id) => (
-                <li key={id}>
-                  <Link
-                    href={`${base}#${id}`}
-                    className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text"
-                  >
-                    {t.nav[id]}
-                  </Link>
-                </li>
-              ))}
-              {menuPages.map((p) => (
-                <li key={p.slug}>
-                  <Link
-                    href={`/${locale}/${p.slug}`}
-                    className="nav-link rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-text"
-                  >
-                    {p.menuLabel || p.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <SectionNav
+              menuLabel={t.menu}
+              closeLabel={t.close}
+              items={[
+                ...sections.map((id) => ({
+                  href: `${base}#${id}`,
+                  label: t.nav[id],
+                  section: base ? undefined : id,
+                })),
+                ...menuPages.map((p) => ({
+                  href: `/${locale}/${p.slug}`,
+                  label: p.menuLabel || p.title,
+                })),
+              ]}
+            />
             {resumes.length > 0 && (
               <ResumeViewer
                 resumes={resumes}

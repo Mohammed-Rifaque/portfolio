@@ -2,13 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getContent, type PortfolioContent } from "@/lib/content";
 import { isLocale, LOCALE_INFO, type Locale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
+import { localAnswer, replyLocale } from "@/lib/chatFallback";
 
 /**
  * "Ask Rifaque" chat: answers questions about the portfolio using Google Gemini (free tier).
  * The model only sees what's published on the site (from Contentful), so it can't leak anything
  * private, and it is told to refuse anything off-topic. Replies stream back as plain text.
  *
- * Env: GEMINI_API_KEY (required), GEMINI_MODEL (optional, defaults to the latest Flash model).
+ * Without a key, or when Gemini is unavailable, replies come from lib/chatFallback (content only).
+ *
+ * Env: GEMINI_API_KEY (optional), GEMINI_MODEL (optional, defaults to the latest Flash model).
  */
 
 const MAX_TURNS = 12; // history sent to the model
@@ -109,6 +112,11 @@ function parseMessages(v: unknown): Msg[] | null {
 /** In-band trailer the client strips off: "\u001E" + JSON, sent after the reply text. */
 const END = "\u001E";
 
+/** Gemini must start answering within this; the widget waits 30 s in total for the first byte. */
+const FIRST_BYTE_MS = 12_000;
+
+export const maxDuration = 60;
+
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -125,15 +133,29 @@ function sameOrigin(req: NextRequest) {
 }
 
 /**
- * Calls Gemini with streaming. Retries brief overloads (429/5xx/timeouts) with backoff, then falls
- * back to a lighter model, so a busy moment on Google's side rarely reaches the visitor.
+ * Calls Gemini with streaming. Thinking is kept low: the default (medium/high) made Gemini sit
+ * silent for 12–45 s before the first token, which ran past the widget's 30 s first-byte limit.
+ * Retries a brief overload (429/5xx/slow start) once, then falls back to the lighter model, so a
+ * busy moment on Google's side rarely reaches the visitor. A model that rejects the thinking
+ * setting (400) is asked again with the older form, then without it.
  */
-async function callGemini(key: string, body: string, signal: AbortSignal) {
+async function callGemini(payload: Record<string, unknown>, key: string, signal: AbortSignal) {
   const models = [process.env.GEMINI_MODEL || "gemini-flash-latest", process.env.GEMINI_FALLBACK_MODEL || "gemini-flash-lite-latest"];
   let last: { status: number; detail: string } = { status: 502, detail: "" };
   for (const model of [...new Set(models)]) {
+    // Gemini 3+ takes thinkingLevel; 2.5 models reject it (400) but take thinkingBudget 0; else none.
+    const thinkingConfigs = [{ thinkingLevel: "LOW" }, { thinkingBudget: 0 }, null];
+    let t = 0;
     for (let attempt = 0; attempt < 2; attempt++) {
       if (signal.aborted) throw signal.reason;
+      // Time-to-first-byte guard only: cleared once headers arrive, so it never cuts a reply mid-stream.
+      const ttfb = new AbortController();
+      const timer = setTimeout(() => ttfb.abort(new Error("first byte timeout")), FIRST_BYTE_MS);
+      const gen = payload.generationConfig as Record<string, unknown>;
+      const body = JSON.stringify({
+        ...payload,
+        generationConfig: thinkingConfigs[t] ? { ...gen, thinkingConfig: thinkingConfigs[t] } : gen,
+      });
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
@@ -141,15 +163,23 @@ async function callGemini(key: string, body: string, signal: AbortSignal) {
             method: "POST",
             headers: { "content-type": "application/json", "x-goog-api-key": key },
             body,
-            signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]), // time to first byte
+            signal: AbortSignal.any([signal, ttfb.signal]),
           },
         );
+        clearTimeout(timer);
         if (res.ok && res.body) return res;
         last = { status: res.status, detail: (await res.text().catch(() => "")).slice(0, 300) };
+        if (res.status === 400 && /thinking/i.test(last.detail) && t < thinkingConfigs.length - 1) {
+          t++; // this model rejected the thinking setting: try the next form (doesn't count as a retry)
+          attempt--;
+          continue;
+        }
         if (!RETRYABLE.has(res.status)) break; // e.g. bad model name → try the fallback model
       } catch (err) {
+        clearTimeout(timer);
         if (signal.aborted) throw err; // visitor closed the chat or left the page
         last = { status: 504, detail: String(err) };
+        break; // slow start: go straight to the lighter model rather than waiting again
       }
       await sleep(400 * (attempt + 1) + Math.random() * 300);
     }
@@ -158,14 +188,21 @@ async function callGemini(key: string, body: string, signal: AbortSignal) {
   return { failed: last.status };
 }
 
+const TEXT_HEADERS = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
+
+/** Reply from the site's own content (no model), in the same stream format the widget reads. */
+async function localReply(question: string, pageLocale: Locale, reason: string) {
+  const lang = replyLocale(question, pageLocale);
+  const content = await getContent(lang, false);
+  console.info(`[chat] reply via local responder (${reason}), lang=${lang}`);
+  return new Response(localAnswer(question, content, lang) + END + JSON.stringify({ status: "ok", source: "local" }), {
+    headers: TEXT_HEADERS,
+  });
+}
+
 export async function POST(req: NextRequest) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   if (Number(req.headers.get("content-length") || 0) > 32_000) return NextResponse.json({ error: "too_long" }, { status: 413 });
-
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (limited(ip)) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: { "retry-after": "120" } });
 
   let body: { messages?: unknown; locale?: unknown };
   try {
@@ -178,27 +215,33 @@ export async function POST(req: NextRequest) {
   // Gemini expects the conversation to start with the user.
   const messages = parsed.slice(parsed.findIndex((m) => m.role === "user"));
   const locale: Locale = typeof body.locale === "string" && isLocale(body.locale) ? body.locale : "en";
+  const question = messages.at(-1)!.text;
+
+  // Without a key, or once a visitor has used their share of the model quota, answers come
+  // from the published content instead (free, instant, still accurate).
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return localReply(question, locale, "no key");
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (limited(ip)) return localReply(question, locale, "visitor rate limit");
 
   // The model gets the original English/Arabic content and translates its replies itself.
   const content = await getContent(locale === "ar" ? "ar" : "en", false);
-  const payload = JSON.stringify({
+  const payload = {
     systemInstruction: { parts: [{ text: systemPrompt(content, locale) }] },
     contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.text }] })),
     generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
-  });
+  };
 
   // Stop paying for tokens as soon as the visitor goes away; cap the whole reply at 60 s.
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(60_000)]);
   let upstream: Response | { failed: number };
   try {
-    upstream = await callGemini(key, payload, signal);
+    upstream = await callGemini(payload, key, signal);
   } catch {
     return new NextResponse(null, { status: 499 });
   }
-  if (!(upstream instanceof Response)) {
-    const busy = upstream.failed === 429;
-    return NextResponse.json({ error: busy ? "busy" : "upstream" }, { status: busy ? 503 : 502, headers: { "retry-after": "20" } });
-  }
+  if (!(upstream instanceof Response)) return localReply(question, locale, `gemini ${upstream.failed}`);
+  console.info("[chat] reply via gemini");
 
   // Turn Gemini's server-sent events into a plain text stream, then a small trailer with how it ended.
   const decoder = new TextDecoder();
@@ -239,8 +282,16 @@ export async function POST(req: NextRequest) {
         buffer = events.pop() ?? "";
         for (const ev of events) handle(ev, controller);
       },
-      flush(controller) {
+      async flush(controller) {
         if (buffer.trim()) handle(buffer, controller);
+        if (!sent && !blocked) {
+          // Gemini finished without any text: answer from the content rather than leave it blank.
+          const lang = replyLocale(question, locale);
+          const text = localAnswer(question, await getContent(lang, false), lang);
+          console.info("[chat] reply via local responder (empty gemini reply)");
+          controller.enqueue(encoder.encode(text));
+          sent = text.length;
+        }
         const status = blocked
           ? "blocked"
           : ["SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"].includes(finish)
@@ -255,7 +306,5 @@ export async function POST(req: NextRequest) {
     }),
   );
 
-  return new Response(stream, {
-    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
-  });
+  return new Response(stream, { headers: TEXT_HEADERS });
 }

@@ -4,6 +4,7 @@ import { requireDb } from "@/lib/db";
 import { isRole, ROLE_INFO, ROLES, type Role } from "@/lib/rbac";
 import { changeRole, removeUser } from "./actions";
 import { InviteForm } from "./InviteForm";
+import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 
 export const metadata = { title: "Users & roles" };
 
@@ -23,8 +24,8 @@ export default async function UsersPage() {
         <p className="mt-1 text-sm text-muted">Only people listed here can sign in. Changes apply on their next page load.</p>
       </div>
 
-      <section className="rounded-2xl border border-line bg-surface p-5">
-        <h2 className="font-display mb-4 font-semibold">Give someone access</h2>
+      <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
+        <h2 className="mb-4 font-semibold">Give someone access</h2>
         <InviteForm />
         <dl className="mt-5 grid gap-2 text-sm sm:grid-cols-3">
           {ROLES.map((r) => (
@@ -36,9 +37,9 @@ export default async function UsersPage() {
         </dl>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <section className="overflow-hidden rounded-xl border border-line bg-surface">
         <table className="w-full text-sm">
-          <thead className="bg-bg text-muted">
+          <thead className="bg-bg text-muted max-sm:sr-only">
             <tr>
               <th className="px-4 py-3 text-start font-medium">User</th>
               <th className="px-4 py-3 text-start font-medium">Role</th>
@@ -51,8 +52,8 @@ export default async function UsersPage() {
               const isMe = u.email === me.email.toLowerCase();
               const lastOwner = u.role === "owner" && owners <= 1;
               return (
-                <tr key={u.email} className="border-t border-line">
-                  <td className="px-4 py-3">
+                <tr key={u.email} className="border-t border-line max-sm:grid max-sm:gap-3 max-sm:py-3 max-sm:first:border-t-0">
+                  <td className="px-4 py-3 max-sm:py-0">
                     <div className="flex items-center gap-3">
                       {u.image ? (
                         <img src={u.image} alt="" className="h-8 w-8 rounded-full" referrerPolicy="no-referrer" />
@@ -69,7 +70,7 @@ export default async function UsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 max-sm:py-0">
                     <form action={changeRole} className="flex items-center gap-2">
                       <input type="hidden" name="email" value={u.email} />
                       <select
@@ -77,7 +78,7 @@ export default async function UsersPage() {
                         defaultValue={isRole(u.role) ? u.role : "viewer"}
                         disabled={lastOwner}
                         aria-label={`Role for ${u.email}`}
-                        className="rounded-lg border border-line bg-bg px-2 py-1 disabled:opacity-60"
+                        className="min-h-11 rounded-lg border border-line bg-bg px-2 disabled:opacity-60 max-sm:flex-1 sm:min-h-8"
                       >
                         {ROLES.map((r) => (
                           <option key={r} value={r}>
@@ -86,7 +87,7 @@ export default async function UsersPage() {
                         ))}
                       </select>
                       {!lastOwner && (
-                        <button type="submit" className="rounded-full border border-line px-2.5 py-1 text-xs text-muted hover:border-accent hover:text-accent">
+                        <button type="submit" className="min-h-11 rounded-full border border-line px-3 text-xs text-muted hover:border-accent hover:text-accent sm:min-h-8">
                           Save
                         </button>
                       )}
@@ -95,13 +96,16 @@ export default async function UsersPage() {
                   <td className="hidden px-4 py-3 text-muted md:table-cell">
                     {u.last_login ? new Date(u.last_login).toLocaleString("en-GB", { timeZone: "UTC" }) : "Never"}
                   </td>
-                  <td className="px-4 py-3 text-end">
+                  <td className="px-4 py-3 text-end max-sm:py-0 max-sm:text-start">
                     {!isMe && !lastOwner && (
                       <form action={removeUser}>
                         <input type="hidden" name="email" value={u.email} />
-                        <button type="submit" className="rounded-full px-2.5 py-1 text-xs text-muted hover:text-accent">
+                        <ConfirmSubmit
+                          message={`Remove dashboard access for ${u.email}?`}
+                          className="min-h-11 rounded-full px-3 text-xs text-muted hover:text-accent sm:min-h-8"
+                        >
                           Remove access
-                        </button>
+                        </ConfirmSubmit>
                       </form>
                     )}
                   </td>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Fraunces, Inter } from "next/font/google";
 import "../globals.css";
 
 const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
-const display = Space_Grotesk({ variable: "--font-latin-display", subsets: ["latin"] });
+const display = Fraunces({ variable: "--font-latin-display", subsets: ["latin"], axes: ["opsz", "SOFT"] });
 
 export const metadata: Metadata = {
   title: { default: "Dashboard", template: "%s · Portfolio admin" },

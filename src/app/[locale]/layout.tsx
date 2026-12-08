@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GoogleTagManager } from "@next/third-parties/google";
 import {
-  IBM_Plex_Sans_Arabic,
+  Almarai,
+  Fraunces,
   Inter,
-  Noto_Nastaliq_Urdu,
+  Noto_Sans_Arabic,
   Noto_Sans_Devanagari,
   Noto_Sans_Kannada,
   Noto_Sans_Malayalam,
   Noto_Sans_Tamil,
-  Space_Grotesk,
 } from "next/font/google";
 import { getContent, themeCss } from "@/lib/content";
 import { LOCALE_INFO, LOCALES, dir, isLocale, ui } from "@/lib/i18n";
@@ -20,18 +20,18 @@ import { Toaster } from "@/components/Toaster";
 import "../globals.css";
 
 const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
-const display = Space_Grotesk({ variable: "--font-latin-display", subsets: ["latin"] });
-const arabic = IBM_Plex_Sans_Arabic({
-  variable: "--font-arabic",
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
-});
+// Editorial pairing: Fraunces (a soft, characterful serif) for headings, Inter for reading text.
+const display = Fraunces({ variable: "--font-latin-display", subsets: ["latin"], axes: ["opsz", "SOFT"] });
+// Arabic: Almarai, a clean geometric sans close to DIN Next Arabic. Not preloaded: the arabic
+// unicode-range means only Arabic/Urdu pages (or Arabic words) download it.
+const arabic = Almarai({ variable: "--font-arabic", subsets: ["arabic"], weight: ["400", "700", "800"], display: "swap", preload: false });
 // Script fonts for the other languages; not preloaded, so only the page's own script is downloaded.
 const devanagari = Noto_Sans_Devanagari({ variable: "--font-deva", subsets: ["devanagari"], weight: ["400", "600", "700"], preload: false });
 const tamil = Noto_Sans_Tamil({ variable: "--font-tamil", subsets: ["tamil"], weight: ["400", "600", "700"], preload: false });
 const malayalam = Noto_Sans_Malayalam({ variable: "--font-malayalam", subsets: ["malayalam"], weight: ["400", "600", "700"], preload: false });
 const kannada = Noto_Sans_Kannada({ variable: "--font-kannada", subsets: ["kannada"], weight: ["400", "600", "700"], preload: false });
-const urdu = Noto_Nastaliq_Urdu({ variable: "--font-urdu", subsets: ["arabic"], weight: ["400", "600", "700"], preload: false });
+// Urdu: a clean Naskh-style sans (full Urdu coverage: ٹ ڈ ڑ ں ھ ے ۓ) rather than Nastaliq, which reads poorly in UI text.
+const urdu = Noto_Sans_Arabic({ variable: "--font-urdu", subsets: ["arabic"], weight: ["400", "600", "700"], display: "swap", preload: false });
 const scripts = [devanagari, tamil, malayalam, kannada, urdu].map((f) => f.variable).join(" ");
 
 // No `dynamicParams = false` here: it would also block page-builder pages and projects added in
@@ -47,10 +47,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!isLocale(locale)) return {};
   const { profile, skillGroups } = await getContent(locale);
   const title = `${profile.name} — ${profile.title}`;
+  // Written per language for search results (140–160 characters); the CMS tagline is the fallback.
+  const description = ui[locale].metaDescription || profile.tagline;
+  const verification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: title, template: `%s` },
-    description: profile.tagline,
+    description,
     applicationName: profile.name,
     authors: [{ name: profile.name, url: `${SITE_URL}/${locale}` }],
     creator: profile.name,
@@ -58,17 +61,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: `/${locale}`, languages: { ...Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])), "x-default": "/en" } },
     openGraph: {
       title,
-      description: profile.tagline,
+      description,
       type: "profile",
       url: `/${locale}`,
       siteName: profile.name,
       locale: LOCALE_INFO[locale].og,
       alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => LOCALE_INFO[l].og),
-      images: profile.photoUrl ? [{ url: profile.photoUrl, width: 1000, height: 1000, alt: profile.name }] : undefined,
     },
-    twitter: { card: "summary", title, description: profile.tagline, images: profile.photoUrl ? [profile.photoUrl] : undefined },
+    // The share image comes from opengraph-image.tsx in this folder.
+    twitter: { card: "summary_large_image", title, description },
     robots: { index: true, follow: true, "max-image-preview": "large" },
     formatDetection: { telephone: false },
+    ...(verification ? { verification: { google: verification } } : {}),
   };
 }
 
@@ -92,8 +96,8 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
         {children}
         <OfflineSupport locale={locale} />
         <Toaster closeLabel={ui[locale].close} />
-        {/* Live only once a Gemini key is configured; always shown in local development (it explains if the key is missing). */}
-        {(process.env.GEMINI_API_KEY || process.env.NODE_ENV === "development") && <ChatWidget locale={locale} name={profile.name} photoUrl="/chat-avatar.webp" />}
+        {/* Always on: with Gemini it answers with the model, without it (or when Gemini is down) from the site's own content. */}
+        <ChatWidget locale={locale} name={profile.name} photoUrl="/chat-avatar.webp" />
       </body>
     </html>
   );

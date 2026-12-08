@@ -351,6 +351,7 @@ function Projects({ m, ctx }: Props<"projects">) {
                   images={p.images}
                   title={p.title}
                   slideLabel={t.slide}
+                  shotLabel={t.screenshot}
                 />
                 <QuickPreview
                   images={p.images}

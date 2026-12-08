@@ -3,10 +3,12 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Subtle animated network behind the hero: drifting dots joined by faint lines in the
- * theme's accent colour, nudged away from the pointer. Pauses off-screen and in hidden
- * tabs, draws a single still frame for reduced-motion users, and re-reads the colour
- * when the theme changes.
+ * Quiet dot grid behind the hero, drawn in the theme's accent colour. Dots near the pointer
+ * brighten and lean away from it, then ease back; a very slow diagonal swell keeps the field
+ * alive when nobody is moving the mouse.
+ *
+ * Cheap by design: one fillRect per dot, DPR capped at 2, nothing runs while the hero is
+ * off-screen or the tab is hidden, and reduced-motion visitors get a single still frame.
  */
 export function HeroCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -17,11 +19,13 @@ export function HeroCanvas() {
     if (!canvas || !ctx) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let w = 0, h = 0, raf = 0, visible = true;
+    const GAP = 24; // px between dots
+    const RADIUS = 150; // pointer influence
+    let w = 0, h = 0, raf = 0, running = false, onScreen = true;
     let color = "142,162,248";
-    const pointer = { x: -9999, y: -9999 };
-    type P = { x: number; y: number; vx: number; vy: number };
-    let points: P[] = [];
+    // Pointer position (target) and a smoothed copy, so the field follows with a little lag.
+    const pointer = { x: -1e4, y: -1e4, sx: -1e4, sy: -1e4, active: 0 };
+    let dots: { x: number; y: number; ox: number; oy: number }[] = [];
 
     const readColor = () => {
       const probe = document.createElement("span");
@@ -36,60 +40,89 @@ export function HeroCanvas() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const r = canvas.getBoundingClientRect();
       w = r.width; h = r.height;
-      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(70, (w * h) / 16000));
-      points = Array.from({ length: count }, () => ({
-        x: Math.random() * w, y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25,
-      }));
+      dots = [];
+      const cols = Math.ceil(w / GAP), rows = Math.ceil(h / GAP);
+      const offX = (w - (cols - 1) * GAP) / 2, offY = (h - (rows - 1) * GAP) / 2;
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < cols; i++) dots.push({ x: offX + i * GAP, y: offY + j * GAP, ox: 0, oy: 0 });
+      if (!running) draw(0);
     };
 
-    const draw = () => {
+    const draw = (time: number) => {
       ctx.clearRect(0, 0, w, h);
-      const link = 130;
-      for (const p of points) {
+      pointer.sx += (pointer.x - pointer.sx) * 0.12;
+      pointer.sy += (pointer.y - pointer.sy) * 0.12;
+      const t = time / 1000;
+      for (const d of dots) {
+        let alpha = 0.16;
+        let tx = 0, ty = 0;
         if (!reduce) {
-          const dx = p.x - pointer.x, dy = p.y - pointer.y, d = Math.hypot(dx, dy);
-          if (d < 120 && d > 0) { p.vx += (dx / d) * 0.02; p.vy += (dy / d) * 0.02; }
-          p.vx *= 0.99; p.vy *= 0.99;
-          p.x += p.vx + (Math.random() - 0.5) * 0.02; p.y += p.vy + (Math.random() - 0.5) * 0.02;
-          if (p.x < 0 || p.x > w) p.vx *= -1;
-          if (p.y < 0 || p.y > h) p.vy *= -1;
-        }
-      }
-      for (let i = 0; i < points.length; i++) {
-        for (let j = i + 1; j < points.length; j++) {
-          const a = points[i], b = points[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < link) {
-            ctx.strokeStyle = `rgba(${color},${0.18 * (1 - d / link)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          // Slow diagonal swell: barely there, just enough that the grid doesn't feel printed.
+          alpha += 0.06 * Math.sin((d.x + d.y) / 180 - t * 0.6);
+          const dx = d.x - pointer.sx, dy = d.y - pointer.sy;
+          const dist = Math.hypot(dx, dy);
+          if (dist < RADIUS && dist > 0.01) {
+            const f = (1 - dist / RADIUS) ** 2 * pointer.active;
+            alpha += 0.6 * f;
+            tx = (dx / dist) * 7 * f;
+            ty = (dy / dist) * 7 * f;
           }
+          d.ox += (tx - d.ox) * 0.15;
+          d.oy += (ty - d.oy) * 0.15;
         }
+        const size = alpha > 0.4 ? 2 : 1.5;
+        ctx.fillStyle = `rgba(${color},${alpha.toFixed(3)})`;
+        ctx.fillRect(d.x + d.ox - size / 2, d.y + d.oy - size / 2, size, size);
       }
-      ctx.fillStyle = `rgba(${color},0.55)`;
-      for (const p of points) { ctx.beginPath(); ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2); ctx.fill(); }
     };
 
-    const loop = () => { draw(); if (visible && !reduce) raf = requestAnimationFrame(loop); };
-    const start = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); };
+    const loop = (time: number) => {
+      draw(time);
+      raf = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      if (reduce || running || !onScreen || document.hidden) return;
+      running = true;
+      raf = requestAnimationFrame(loop);
+    };
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(raf);
+    };
 
-    readColor(); resize(); start();
+    readColor();
+    resize();
+    start();
 
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting && !document.hidden; if (visible) start(); });
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+      if (onScreen) start(); else stop();
+    });
     io.observe(canvas);
-    const onVis = () => { visible = !document.hidden; if (visible) start(); };
-    const onMove = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; };
-    const themeObs = new MutationObserver(() => { readColor(); if (reduce) draw(); });
-    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    window.addEventListener("resize", resize);
-    window.addEventListener("pointermove", onMove, { passive: true });
+    const ro = new ResizeObserver(() => resize());
+    ro.observe(canvas);
+    const onVis = () => (document.hidden ? stop() : start());
+    const onMove = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      pointer.x = e.clientX - r.left;
+      pointer.y = e.clientY - r.top;
+      if (pointer.sx < -1e3) { pointer.sx = pointer.x; pointer.sy = pointer.y; }
+      pointer.active = 1;
+    };
+    const onLeave = () => { pointer.active = 0; };
+    const themeObs = new MutationObserver(() => { readColor(); if (!running) draw(0); });
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
+    if (!reduce) {
+      window.addEventListener("pointermove", onMove, { passive: true });
+      document.documentElement.addEventListener("pointerleave", onLeave);
+    }
     document.addEventListener("visibilitychange", onVis);
     return () => {
-      cancelAnimationFrame(raf); io.disconnect(); themeObs.disconnect();
-      window.removeEventListener("resize", resize);
+      stop(); io.disconnect(); ro.disconnect(); themeObs.disconnect();
       window.removeEventListener("pointermove", onMove);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
@@ -98,7 +131,7 @@ export function HeroCanvas() {
     <canvas
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 -z-10 h-full w-full [mask-image:radial-gradient(ellipse_at_center,#000_40%,transparent_80%)]"
+      className="pointer-events-none absolute inset-0 -z-10 h-full w-full [mask-image:radial-gradient(ellipse_70%_75%_at_60%_45%,#000_35%,transparent_85%)]"
     />
   );
 }

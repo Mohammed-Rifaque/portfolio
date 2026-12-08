@@ -3,27 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>You're offline · Mohammed Rifaque</title>
+<meta name="theme-color" content="#0c0f15">
+<title>Offline · Mohammed Rifaque</title>
 <style>
-  :root { color-scheme: light dark; --bg: #f8f9fb; --text: #111827; --muted: #5b6472; --accent: #3b5bdb; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #0c0f15; --text: #e6e9ef; --muted: #9aa3b2; --accent: #8ea2f8; } }
+  :root { color-scheme: light dark; --bg: #f5f3ee; --text: #111827; --muted: #5b6472; --accent: #0f766e; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c0f15; --text: #e6e9ef; --muted: #9aa3b2; --accent: #2fb8a6; } }
   body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: var(--bg); color: var(--text);
-         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; padding: 24px; }
-  svg { width: 48px; height: 48px; color: var(--accent); }
-  h1 { font-size: 1.6rem; margin: 16px 0 4px; }
-  p { color: var(--muted); margin: 4px 0; }
-  button { margin-top: 20px; padding: 10px 22px; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg);
+         font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; text-align: center; padding: 24px; }
+  main { max-width: 26rem; }
+  svg { width: 72px; height: 58px; overflow: visible; }
+  path { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+  .c { stroke: var(--accent); animation: draw .5s cubic-bezier(.65,0,.35,1) both, breathe 3s ease-in-out 1.4s infinite; }
+  .m { stroke: currentColor; animation: draw .7s cubic-bezier(.65,0,.35,1) .35s both; }
+  .r { stroke: currentColor; animation: draw .7s cubic-bezier(.65,0,.35,1) .8s both; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes breathe { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { path { animation: none !important; } }
+  h1 { font-size: 1.5rem; font-weight: 600; margin: 20px 0 6px; }
+  p { color: var(--muted); margin: 4px 0; line-height: 1.6; }
+  button { margin-top: 22px; min-height: 44px; padding: 0 22px; border: 0; border-radius: 6px; background: var(--text); color: var(--bg);
            font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: var(--accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 </style>
 </head>
 <body>
   <main role="alert">
-    <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M10.4 9.1 2 1.4 1.4 2 3.9 4.3A12 12 0 0 0 2 24.1v.4l1.6-.6v-.4a10.5 10.5 0 0 1 1.4-18.3l3 2.7A8 8 0 0 0 6 24h1.6a6.5 6.5 0 0 1 1.6-15l9.4 8.5H16v1.5h4.3L30 28.6l.6-.6zM16 4a12 12 0 0 1 12 12v.6l-1.5-.4V16a10.5 10.5 0 0 0-14.6-9.7l-1.2-1A12 12 0 0 1 16 4z"/></svg>
-    <h1>You're offline</h1>
-    <p>This page hasn't been saved for offline viewing yet. Check your connection and try again.</p>
-    <p lang="ar" dir="rtl">أنت غير متصل بالإنترنت. تحقّق من الاتصال وحاول مرة أخرى.</p>
-    <button type="button" onclick="location.reload()">Try again · حاول مرة أخرى</button>
+    <svg viewBox="0 0 40 32" aria-hidden="true">
+      <path class="c" pathLength="1" d="M12 8C6 8 4.5 12 4.5 16s1.5 8 7.5 8"/>
+      <path class="m" pathLength="1" d="M15.5 24V8l6 8.5L27.5 8v16"/>
+      <path class="r" pathLength="1" d="M27.5 8H32a4 4 0 0 1 0 8h-4.5m3.2 0 4.8 8"/>
+    </svg>
+    <h1 id="t">You're offline</h1>
+    <p id="d">This page hasn't been saved for offline viewing yet. Check your connection and try again.</p>
+    <button type="button" id="b" onclick="location.reload()">Try again</button>
   </main>
+  <script>
+    // The language the visitor last used on the site (saved by the page), else the browser's.
+    var T = {
+      ar: ["أنت غير متصل بالإنترنت", "لم تُحفظ هذه الصفحة للتصفح دون اتصال بعد. تحقّق من الاتصال وحاول مرة أخرى.", "حاول مرة أخرى"],
+      hi: ["आप ऑफ़लाइन हैं", "यह पेज अभी ऑफ़लाइन देखने के लिए सेव नहीं हुआ है। कनेक्शन जाँचें और फिर कोशिश करें।", "फिर कोशिश करें"],
+      ur: ["آپ آف لائن ہیں", "یہ صفحہ ابھی آف لائن دیکھنے کے لیے محفوظ نہیں ہوا۔ کنکشن چیک کریں اور دوبارہ کوشش کریں۔", "دوبارہ کوشش کریں"],
+      ta: ["நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்", "இந்தப் பக்கம் இன்னும் ஆஃப்லைனில் பார்க்கச் சேமிக்கப்படவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.", "மீண்டும் முயலுங்கள்"],
+      ml: ["നിങ്ങൾ ഓഫ്‌ലൈനാണ്", "ഈ പേജ് ഇതുവരെ ഓഫ്‌ലൈൻ കാഴ്ചയ്ക്കായി സേവ് ചെയ്തിട്ടില്ല. കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കൂ.", "വീണ്ടും ശ്രമിക്കൂ"],
+      kn: ["ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ", "ಈ ಪುಟ ಇನ್ನೂ ಆಫ್‌ಲೈನ್ ವೀಕ್ಷಣೆಗೆ ಉಳಿಸಲ್ಪಟ್ಟಿಲ್ಲ. ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"]
+    };
+    var l = "";
+    try { l = localStorage.getItem("rifaq-locale") || ""; } catch (e) {}
+    l = (location.pathname.split("/")[1] in T && location.pathname.split("/")[1]) || l || (navigator.language || "en").slice(0, 2);
+    if (T[l]) {
+      document.documentElement.lang = l;
+      document.documentElement.dir = l === "ar" || l === "ur" ? "rtl" : "ltr";
+      document.getElementById("t").textContent = T[l][0];
+      document.getElementById("d").textContent = T[l][1];
+      document.getElementById("b").textContent = T[l][2];
+      document.title = T[l][0];
+    }
+  </script>
 </body>
 </html>

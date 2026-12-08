@@ -46,6 +46,7 @@
   "share": "Share",
   "copied": "Link copied",
   "skip": "Skip to content",
+  "menu": "Menu",
   "backToWork": "All projects",
   "visitSite": "Visit live site",
   "builtWith": "Built with",
@@ -110,5 +111,86 @@
     "privacy": "Your details, approximate location and IP address are only used to reply to you and to prevent spam.",
     "recaptcha": "Protected by reCAPTCHA. Google's Privacy Policy and Terms apply.",
     "choose": "Choose…"
+  },
+  "now": "Now",
+  "languages": "This site reads in seven languages, including right-to-left Arabic and Urdu:",
+  "askTitle": "Prefer a quick answer?",
+  "askText": "My assistant knows my projects and experience, and can read its answers aloud in your language.",
+  "askOpen": "Ask the assistant",
+  "stack": "Stack",
+  "readCase": "Read the case study",
+  "email": "Email",
+  "moreWork": "And more: internal tools, dashboards and client work I can't show publicly. Happy to walk you through them.",
+  "moreWorkCta": "Ask me about them",
+  "pwa": {
+    "install": "Install app",
+    "installText": "Add this portfolio to your home screen. It opens like an app and works offline.",
+    "iosHint": "To install: tap Share, then “Add to Home Screen”.",
+    "dismiss": "Not now",
+    "update": "A new version of this site is available.",
+    "reload": "Refresh"
+  },
+  "metaDescription": "Mohammed Rifaque, Frontend Developer in Chennai with 5+ years building accessible React and Next.js apps, bilingual CMS sites and AI assistant interfaces.",
+  "screenshot": "screenshot",
+  "home": "Home",
+  "landmarks": {
+    "breadcrumb": "Breadcrumb",
+    "footer": "Footer",
+    "main": "Main"
+  },
+  "scene": {
+    "explore": "Explore",
+    "close": "Close",
+    "next": "Next",
+    "prev": "Previous",
+    "legendReact": "React",
+    "legendJs": "JavaScript",
+    "stages": [
+      {
+        "title": "The mark",
+        "text": "CMR: a code bracket wrapped around my initials. Every scene starts from it."
+      },
+      {
+        "title": "React at the core",
+        "text": "State sits in the nucleus; components orbit it and re-render as it changes. Watch the electrons: that's data flowing."
+      },
+      {
+        "title": "The chemistry of a UI",
+        "text": "Hooks, props and JSX bond with closures, promises and the event loop. Good apps are the right molecules in the right places."
+      },
+      {
+        "title": "Where I build",
+        "text": "Chennai → Trivandrum → Bengaluru. From South India I've shipped sites for Qatar Foundation, Qatar Museums and the National Archives of Qatar."
+      }
+    ],
+    "concepts": {
+      "props": "Data a parent hands to a component. Read-only inside it, which keeps components predictable.",
+      "useState": "Gives a component its own memory. Change it and only that part of the screen re-renders.",
+      "closures": "A function that remembers the variables around where it was made. It's why hooks and event handlers work.",
+      "JSX": "HTML-like syntax that compiles to plain function calls, so markup and logic live side by side.",
+      "useEffect": "Runs side effects after render, like fetching data, subscriptions and timers, and cleans them up again.",
+      "Promise": "A value that arrives later. Every API call I make starts with one.",
+      "async / await": "Asynchronous code that reads top to bottom, with try/catch for errors.",
+      "Context": "Shares things like theme, language or the signed-in user without passing props through every level.",
+      "event loop": "How single-threaded JavaScript stays responsive: queued tasks run between frames.",
+      "ES modules": "import and export: code split into files that bundlers can tree-shake and lazy-load.",
+      "map · filter": "Transform lists without mutating them. The everyday way to render collections in React.",
+      "hooks": "Functions that let components use state, effects and context, and share logic with each other.",
+      "Suspense": "Shows a fallback while code or data loads, so the page streams in instead of blocking.",
+      "useMemo": "Remembers an expensive calculation until its inputs change. I use it where profiling says it matters.",
+      "state": "The nucleus of every UI: what's on screen is a function of state."
+    },
+    "conceptHint": "Click any atom, bond or electron to see what it means.",
+    "back": "Back to the tour",
+    "bond": "Bonds are how ideas combine. In real components these two show up together all the time.",
+    "flowTitle": "data flow",
+    "flowText": "Electrons are props and events moving between components. Each orbit is a render cycle around state."
+  },
+  "glance": {
+    "title": "Career at a glance",
+    "years": "Years building for the web",
+    "companies": "Companies",
+    "projects": "Projects shipped",
+    "tech": "Technologies"
   }
 }

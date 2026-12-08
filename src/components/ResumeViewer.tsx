@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Close, Download } from "@carbon/icons-react";
 import { ResumeIcon } from "@/components/icons";
 import { track } from "@/lib/track";
@@ -20,6 +20,14 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
   const [active, setActive] = useState(0);
   const [loaded, setLoaded] = useState<Record<number, boolean>>({});
   const current = resumes[active] ?? resumes[0];
+
+  // The installed app's "Resume" shortcut opens /en?resume=1.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has("resume") || !resumes[0]) return;
+    if (window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) location.assign(resumes[0].pdfUrl);
+    else dialog.current?.showModal();
+  }, [resumes]);
+
   if (!current) return null;
   const name = (r: Resume) => r.title || labels.resume;
 
@@ -40,10 +48,11 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
         target="_blank"
         rel="noreferrer"
         onClick={open}
-        className={`${btn} bg-accent text-bg hover:opacity-90`}
+        aria-label={labels.resume}
+        className={`${btn} press h-11 justify-center bg-accent text-bg hover:opacity-90 max-sm:w-11 max-sm:px-0 sm:h-9`}
       >
         <ResumeIcon />
-        {labels.resume}
+        <span className="max-sm:sr-only">{labels.resume}</span>
       </a>
 
       <dialog

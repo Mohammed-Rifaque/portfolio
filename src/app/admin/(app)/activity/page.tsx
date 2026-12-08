@@ -28,13 +28,13 @@ export default async function ActivityPage() {
         <h1 className="font-display text-3xl font-semibold">Activity log</h1>
         <p className="mt-1 text-sm text-muted">Sign-ins and access changes, newest first (last 200). Times in UTC.</p>
       </div>
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <section className="overflow-hidden rounded-xl border border-line bg-surface">
         {rows.length ? (
           <ul className="divide-y divide-line text-sm">
             {rows.map((r, i) => (
               <li key={i} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <span>
-                  <span className="font-medium">{r.actor}</span> <span className="text-muted">{LABEL[r.action] ?? r.action}</span>
+                <span className="min-w-0 break-words">
+                  <span className="break-all font-medium">{r.actor}</span> <span className="text-muted">{LABEL[r.action] ?? r.action}</span>
                   {r.target && <span className="font-medium"> {r.target}</span>}
                   {r.details?.role && <span className="text-muted"> as {r.details.role}</span>}
                   {r.details?.to && (

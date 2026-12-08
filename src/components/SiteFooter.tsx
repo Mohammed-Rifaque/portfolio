@@ -5,7 +5,7 @@ import type { Profile } from "@/lib/content";
 import { ui, type Locale } from "@/lib/i18n";
 import { getPageLinks } from "@/lib/pages";
 
-const sections = ["about", "skills", "experience", "work", "contact"] as const;
+const sections = ["about", "experience", "work", "skills", "contact"] as const;
 
 /** Shared footer: quick links, contact icons, back to top. */
 export async function SiteFooter({
@@ -53,7 +53,7 @@ export async function SiteFooter({
           <Logo name={profile.name} />
           <p className="mt-3 max-w-xs text-sm text-muted">{profile.title}</p>
         </div>
-        <nav aria-label="Footer">
+        <nav aria-label={t.landmarks.footer}>
           <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
             {sections.map((id) => (
               <li key={id}>

@@ -15,12 +15,12 @@ export function InviteForm() {
           type="email"
           required
           placeholder="name@gmail.com"
-          className="w-full rounded-lg border border-line bg-bg px-3 py-2 outline-none focus:border-accent"
+          className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 outline-none focus:border-accent"
         />
       </label>
       <label className="text-sm">
         <span className="mb-1 block text-muted">Role</span>
-        <select name="role" defaultValue="viewer" className="rounded-lg border border-line bg-bg px-3 py-2 outline-none focus:border-accent">
+        <select name="role" defaultValue="viewer" className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 outline-none focus:border-accent sm:w-auto">
           {ROLES.map((r) => (
             <option key={r} value={r}>
               {ROLE_INFO[r].label}
@@ -31,7 +31,7 @@ export function InviteForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-full bg-accent px-5 py-2 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-60"
+        className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-60"
       >
         {pending ? "Adding…" : "Give access"}
       </button>

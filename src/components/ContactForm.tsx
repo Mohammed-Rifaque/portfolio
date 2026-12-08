@@ -202,12 +202,12 @@ export function ContactForm({
     <form
       onSubmit={submit}
       noValidate
-      className="mx-auto mt-10 max-w-xl rounded-2xl border border-line bg-surface p-6 text-start sm:p-8"
+      className="contact-card p-6 text-start sm:p-8"
     >
       {form.title && (
-        <h3 className="font-display text-xl font-semibold">{form.title}</h3>
+        <h3 className="font-display text-2xl font-medium tracking-tight">{form.title}</h3>
       )}
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
         {form.fields.map((f) => {
           const id = `${uid}-${f.key}`;
           const err = errors[f.key];
@@ -219,7 +219,7 @@ export function ContactForm({
             "aria-describedby": err ? `${id}-error` : undefined,
             onFocus: begin,
           };
-          const box = `w-full rounded-xl border bg-bg px-4 py-3 text-start outline-none transition focus:border-accent ${err ? "border-red-500" : "border-line"}`;
+          const box = "field";
           const label = (
             <>
               {f.label}
@@ -254,7 +254,7 @@ export function ContactForm({
                 <>
                   <label
                     htmlFor={id}
-                    className="mb-1.5 block text-sm font-medium"
+                    className="mb-2 block text-sm font-medium text-muted"
                   >
                     {label}
                   </label>
@@ -266,7 +266,7 @@ export function ContactForm({
                       placeholder={f.placeholder}
                       value={String(values[f.key] ?? "")}
                       onChange={(ev) => update(f, ev.target.value)}
-                      className={`${box} resize-y`}
+                      className={`${box} min-h-36 resize-y`}
                     />
                   ) : f.type === "select" ? (
                     <select
@@ -320,7 +320,7 @@ export function ContactForm({
                 </>
               )}
               {err && (
-                <p id={`${id}-error`} className="mt-1.5 text-sm text-red-500">
+                <p id={`${id}-error`} className="mt-2 text-sm text-red-500">
                   {message(f, err)}
                 </p>
               )}
@@ -331,7 +331,7 @@ export function ContactForm({
       {/* Honeypot: hidden from people and screen readers; bots fill it in. */}
       <div
         aria-hidden="true"
-        className="absolute -left-[9999px] h-px w-px overflow-hidden"
+        className="absolute -start-[9999px] top-0 h-px w-px overflow-hidden"
       >
         <label htmlFor={`${uid}-website`}>Website</label>
         <input
@@ -345,9 +345,9 @@ export function ContactForm({
       <button
         type="submit"
         disabled={busy}
-        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-medium text-bg transition hover:opacity-90 disabled:opacity-60 sm:w-auto"
+        className="btn btn-primary mt-7 w-full justify-center sm:w-auto"
       >
-        <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+        {busy ? <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-e-transparent" /> : <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />}
         {busy ? t.sending : form.submitLabel}
       </button>
       <p

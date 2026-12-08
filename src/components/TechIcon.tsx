@@ -90,6 +90,11 @@ function readable(hex: string) {
   return lum > 0.06 && lum < 0.75;
 }
 
+/** The brand behind a skill name ("React Hooks" → React), or undefined if it has no logo. */
+export function brandOf(name: string) {
+  return BRANDS.find(([re]) => re.test(name))?.[1].title;
+}
+
 /** Every skill gets an icon: its brand logo if one exists, else a matching Carbon icon, else a code icon. */
 export function TechIcon({ name, className = "h-3.5 w-3.5" }: { name: string; className?: string }) {
   const brand = BRANDS.find(([re]) => re.test(name))?.[1];

@@ -73,11 +73,11 @@ export function LanguageSwitch({ locale, switchPath, locales, label }: { locale:
             setOpen(true);
           }
         }}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium transition hover:border-accent hover:text-accent"
+        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-medium transition hover:border-accent hover:text-accent max-sm:w-11 max-sm:px-0 sm:h-9"
       >
         <Language aria-hidden="true" className="h-4 w-4" />
-        <span lang={shown}>{LOCALE_INFO[shown].short}</span>
-        <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+        <span lang={shown} className="max-sm:sr-only">{LOCALE_INFO[shown].short}</span>
+        <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform max-sm:hidden ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (

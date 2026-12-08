@@ -18,20 +18,21 @@ import { LOCALE_INFO, type Locale } from "@/lib/i18n";
 
 type Overrides = Record<string, string>;
 
-/** Every string a visitor reads, in a stable order. */
-function collect(c: PortfolioContent): string[] {
+/** Every string a visitor reads, in a stable order (also used by the admin translations report). */
+export function collect(c: PortfolioContent): string[] {
   const out: string[] = [];
   const add = (s?: string) => {
     if (s && s.trim() && !/^https?:\/\//.test(s)) out.push(s);
   };
   const p = c.profile;
-  [p.title, p.tagline, p.about, p.location].forEach(add);
+  // The name too, but only via a CMS override (see localize): spellings of a person's name are hand-checked.
+  [p.name, p.title, p.tagline, p.about, p.location].forEach(add);
   c.skillGroups.forEach((g) => add(g.name));
   c.experiences.forEach((e) => {
     [e.role, e.location, e.period].forEach(add);
     e.highlights.forEach(add);
   });
-  c.projects.forEach((pr) => [pr.client, pr.summary, pr.details].forEach(add));
+  c.projects.forEach((pr) => [pr.title, pr.client, pr.summary, pr.details].forEach(add));
   c.resumes.forEach((r) => add(r.title));
   return [...new Set(out)];
 }
@@ -40,7 +41,7 @@ function apply(c: PortfolioContent, map: Map<string, string>): PortfolioContent 
   const tr = (s: string) => (s && map.get(s)) || s;
   return {
     ...c,
-    profile: { ...c.profile, title: tr(c.profile.title), tagline: tr(c.profile.tagline), about: tr(c.profile.about), location: tr(c.profile.location) },
+    profile: { ...c.profile, name: tr(c.profile.name), title: tr(c.profile.title), tagline: tr(c.profile.tagline), about: tr(c.profile.about), location: tr(c.profile.location) },
     skillGroups: c.skillGroups.map((g) => ({ ...g, name: tr(g.name) })),
     experiences: c.experiences.map((e) => ({
       ...e,
@@ -49,7 +50,7 @@ function apply(c: PortfolioContent, map: Map<string, string>): PortfolioContent 
       period: tr(e.period),
       highlights: e.highlights.map(tr),
     })),
-    projects: c.projects.map((pr) => ({ ...pr, client: tr(pr.client), summary: tr(pr.summary), details: tr(pr.details) })),
+    projects: c.projects.map((pr) => ({ ...pr, title: tr(pr.title), client: tr(pr.client), summary: tr(pr.summary), details: tr(pr.details) })),
     resumes: c.resumes.map((r) => ({ ...r, title: tr(r.title) })),
   };
 }
@@ -62,7 +63,8 @@ async function gemini(strings: string[], language: string): Promise<string[]> {
 Rules:
 - Return ONLY a JSON array of strings, same length (${strings.length}) and same order.
 - Natural, professional ${language}; not word-for-word.
-- Do NOT translate: names of people, companies, organisations, products or projects (e.g. Qatar Foundation, Education City, Qatar Museums, National Archives of Qatar, Wāthīq, Supreme Committee), technology names (Next.js, React, Vue, Nuxt, Contentful, Redis, WebRTC, WebSocket, TypeScript…), URLs, emails, numbers or dates.
+- Project titles: translate the descriptive words (e.g. "Website", "Assistant", "Calendar Suite") naturally, keep proper names inside them as they are.
+- Do NOT translate: names of companies, organisations or products (e.g. Qatar Foundation, Education City, Qatar Museums, National Archives of Qatar, Wāthīq, Supreme Committee), technology names (Next.js, React, Vue, Nuxt, Contentful, Redis, WebRTC, WebSocket, TypeScript…), URLs, emails, numbers or dates.
 - Keep line breaks and any "## " or "- " at the start of lines exactly where they are.
 
 ${JSON.stringify(strings)}`;
@@ -104,6 +106,13 @@ ${JSON.stringify(strings)}`;
   throw lastErr;
 }
 
+/**
+ * How long a page waits for Gemini before rendering. CMS overrides are applied immediately; any
+ * string still missing shows in English for now while Gemini keeps working in the background, and
+ * the cached result is used on the next render (pages refresh hourly).
+ */
+const PAGE_WAIT_MS = 3_000;
+
 // Several pages render at once during a build; share one in-flight request per language.
 const inflight = new Map<string, Promise<string[]>>();
 
@@ -117,6 +126,7 @@ export async function translationMap(content: PortfolioContent, locale: Locale, 
   const map: Record<string, string> = {};
   const pairs: [string | undefined, string | undefined][] = [];
   const p = (a?: string, b?: string) => pairs.push([a, b]);
+  p(content.profile.name, out.profile.name);
   p(content.profile.title, out.profile.title);
   p(content.profile.tagline, out.profile.tagline);
   p(content.profile.about, out.profile.about);
@@ -131,6 +141,7 @@ export async function translationMap(content: PortfolioContent, locale: Locale, 
   });
   content.projects.forEach((pr, i) => {
     const o = out.projects[i];
+    p(pr.title, o?.title);
     p(pr.client, o?.client);
     p(pr.summary, o?.summary);
     p(pr.details, o?.details);
@@ -148,14 +159,15 @@ export async function translateStrings(
   input: string[],
   locale: Locale,
   overrides: Overrides = {},
-  /** Max wait for Gemini; pages use 40 s, the admin export waits as long as it takes. */
-  timeoutMs = 40_000,
+  /** Max wait for Gemini; pages wait briefly, the admin export waits as long as it takes. */
+  timeoutMs = PAGE_WAIT_MS,
 ): Promise<Map<string, string>> {
   const strings = [...new Set(input.filter((s) => s && s.trim() && !/^https?:\/\//.test(s)))];
   const map = new Map<string, string>();
   // Only text without a CMS translation goes to Gemini (none at all once the CMS is filled in).
   const missing = strings.filter((s) => !(typeof overrides[s] === "string" && overrides[s].trim()));
-  if (missing.length) {
+  // Without a key there's nothing to ask: missing strings simply stay in English (no error noise).
+  if (missing.length && process.env.GEMINI_API_KEY) {
     const hash = createHash("sha256").update(JSON.stringify(missing)).digest("hex").slice(0, 16);
     const id = `${locale}:${hash}`;
     try {
@@ -188,9 +200,10 @@ export async function localize(
   content: PortfolioContent,
   locale: Locale,
   overrides: Overrides = {},
-  timeoutMs = 40_000,
+  timeoutMs = PAGE_WAIT_MS,
 ): Promise<PortfolioContent> {
-  const strings = collect(content);
+  // The person's name is only ever taken from a hand-checked CMS override, never machine-transliterated.
+  const strings = collect(content).filter((x) => x !== content.profile.name);
   if (!strings.length) return content;
   return apply(content, await translateStrings(strings, locale, overrides, timeoutMs));
 }

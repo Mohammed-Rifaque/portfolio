@@ -13,6 +13,9 @@ export type Profile = {
   tagline: string;
   about: string;
   location: string;
+  projectsShipped: number;
+  /** Home-page design chosen in Contentful ("editorial" by default). */
+  design: string;
   email: string;
   linkedin: string;
   github: string;
@@ -34,6 +37,9 @@ export type Experience = {
   endDate: string;
   technologies: string[];
   order: number;
+  /** Company logo from Contentful (optional); the timeline shows initials without one. */
+  logoUrl: string;
+  parentCompany: string;
 };
 export type Project = {
   title: string;
@@ -216,6 +222,8 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
       tagline: str(p.tagline),
       about: str(p.about),
       location: str(p.location),
+      projectsShipped: typeof p.projectsShipped === "number" ? p.projectsShipped : 0,
+      design: str(p.design) || "editorial",
       email: str(p.email),
       linkedin: str(p.linkedin),
       github: str(p.github),
@@ -255,6 +263,8 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
           endDate: str(x.endDate),
           technologies: list(x.technologies),
           order: num(x.order),
+          logoUrl: assetUrl(x.logo),
+          parentCompany: str(x.parentCompany),
         };
       })
       .sort(byOrder),

@@ -1,26 +1,40 @@
-/** "R" monogram + "Rifaq." wordmark (the personal brand, as in Rifaq.ai). Colours follow the CMS theme. */
-export function Logo({ name }: { name: string }) {
-  const word = "Rifaq";
+/**
+ * "CMR" monogram (Mohammed Rifaque C). The C is drawn as an opening bracket in the accent colour,
+ * wrapping an M and R that share one stem, so the mark reads both as initials and as code.
+ * Strokes follow the text colour, so it works in both themes.
+ * Motion (CSS only, see globals.css): bracket, M and R draw in turn with an accent sweep; the sweep
+ * repeats quietly every ~8 s; hover/focus redraws the letters and snaps the bracket in; pressing
+ * gives a small bounce. All of it is off for reduced-motion users.
+ */
+export const MONOGRAM = {
+  viewBox: "0 0 40 32",
+  bracket: "M12 8C6 8 4.5 12 4.5 16s1.5 8 7.5 8",
+  m: "M15.5 24V8l6 8.5L27.5 8v16",
+  // The R starts on the M's right leg: the two letters share one stem.
+  r: "M27.5 8H32a4 4 0 0 1 0 8h-4.5m3.2 0 4.8 8",
+};
+const LETTERS = `${MONOGRAM.m}${MONOGRAM.r}`;
+
+export function Monogram({ className = "" }: { className?: string }) {
   return (
-    <span className="group inline-flex items-center gap-2.5" title={name}>
-      <svg
-        viewBox="0 0 32 32"
-        aria-hidden="true"
-        className="h-8 w-8 shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 group-hover:scale-105"
-      >
-        <rect width="32" height="32" rx="9" className="fill-accent" />
-        <path
-          d="M11 23.5V8.5h6.2a4.6 4.6 0 0 1 0 9.2H11m6.1 0 5.4 5.8"
-          fill="none"
-          className="stroke-bg"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span className="font-display text-lg font-bold tracking-tight">
-        {word}
-        <span className="text-accent">.</span>
+    <svg viewBox={MONOGRAM.viewBox} aria-hidden="true" className={`monogram ${className}`}>
+      <g fill="none" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d={MONOGRAM.bracket} pathLength={1} className="monogram-bracket stroke-accent" />
+        <path d={MONOGRAM.m} pathLength={1} stroke="currentColor" className="monogram-line monogram-m" />
+        <path d={MONOGRAM.r} pathLength={1} stroke="currentColor" className="monogram-line monogram-r" />
+        {/* A short accent highlight that travels along the letters after they draw, then every few seconds. */}
+        <path d={LETTERS} pathLength={1} className="monogram-sweep stroke-accent" />
+      </g>
+    </svg>
+  );
+}
+
+export function Logo({ name }: { name: string }) {
+  return (
+    <span className="group inline-flex items-center gap-2" title={name}>
+      <Monogram className="h-8 w-10 shrink-0" />
+      <span className="font-display text-lg font-semibold tracking-tight max-sm:hidden">
+        Rifaq<span className="text-accent">.</span>
       </span>
     </span>
   );

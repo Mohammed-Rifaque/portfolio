@@ -8,7 +8,21 @@ import { useEffect, useRef, useState } from "react";
  * Cover + gallery images for a project card. Crossfades every 4s, pauses on hover/focus
  * and while off-screen, offers dot buttons, and never auto-plays for reduced-motion users.
  */
-export function ProjectSlider({ images, title, slideLabel }: { images: string[]; title: string; slideLabel: string }) {
+export function ProjectSlider({
+  images,
+  title,
+  slideLabel,
+  shotLabel = "screenshot",
+  frameClass = "aspect-[1420/650] border-b border-line",
+  sizes = "(min-width: 768px) 50vw, 100vw",
+}: {
+  images: string[];
+  title: string;
+  slideLabel: string;
+  shotLabel?: string;
+  frameClass?: string;
+  sizes?: string;
+}) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
@@ -33,7 +47,7 @@ export function ProjectSlider({ images, title, slideLabel }: { images: string[];
   return (
     <div
       ref={ref}
-      className="relative aspect-[1420/650] overflow-hidden border-b border-line bg-surface"
+      className={`relative overflow-hidden bg-surface ${frameClass}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -44,9 +58,9 @@ export function ProjectSlider({ images, title, slideLabel }: { images: string[];
         <ShimmerImage
           key={src}
           src={src}
-          alt={n === 0 ? `${title} screenshot` : ""}
+          alt={n === 0 ? `${title} ${shotLabel}` : ""}
           fill
-          sizes="(min-width: 768px) 50vw, 100vw"
+          sizes={sizes}
           visible={n === i}
           className="object-contain transition-[opacity,transform] duration-700 group-hover:scale-[1.02]"
         />

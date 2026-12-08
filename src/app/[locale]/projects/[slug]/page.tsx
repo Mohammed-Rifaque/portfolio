@@ -30,15 +30,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = projects.find((x) => x.slug === slug);
   if (!p) return {};
   const title = `${p.title} — ${profile.name}`;
+  const description = (p.client && !p.summary.includes(p.client) ? `${p.client}: ${p.summary}` : p.summary).slice(0, 300);
   return {
     title,
-    description: p.summary,
+    description,
     alternates: {
       canonical: `/${locale}/projects/${slug}`,
       languages: { ...Object.fromEntries(LOCALES.map((l) => [l, `/${l}/projects/${slug}`])), "x-default": `/en/projects/${slug}` },
     },
-    openGraph: { title, description: p.summary, type: "article", images: p.images.slice(0, 1) },
-    twitter: { card: "summary_large_image", title, description: p.summary, images: p.images.slice(0, 1) },
+    openGraph: { title, description, type: "article", images: p.images.slice(0, 1) },
+    twitter: { card: "summary_large_image", title, description, images: p.images.slice(0, 1) },
   };
 }
 
@@ -70,7 +71,7 @@ export default async function ProjectPage({ params }: Props) {
   const next = projects[(idx + 1) % projects.length];
   const paragraphs = (p.details || p.summary).split(/\n{2,}/).filter(Boolean);
 
-  const jsonLd = {
+  const jsonLd = [{
     "@context": "https://schema.org",
     "@type": "CreativeWork",
     name: p.title,
@@ -82,7 +83,15 @@ export default async function ProjectPage({ params }: Props) {
     creator: { "@type": "Person", name: profile.name, url: `${SITE_URL}/${locale}` },
     ...(p.client ? { sourceOrganization: { "@type": "Organization", name: p.client } } : {}),
     ...(p.url ? { sameAs: p.url } : {}),
-  };
+  }, {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: profile.name, item: `${SITE_URL}/${locale}` },
+      { "@type": "ListItem", position: 2, name: t.nav.work, item: `${SITE_URL}/${locale}#work` },
+      { "@type": "ListItem", position: 3, name: p.title, item: `${SITE_URL}/${locale}/projects/${slug}` },
+    ],
+  }];
 
   return (
     <>
@@ -90,7 +99,7 @@ export default async function ProjectPage({ params }: Props) {
       <main id="main" tabIndex={-1} className="mx-auto max-w-5xl px-4 pb-24 outline-none sm:px-6">
         <span id="top" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-        <nav aria-label="Breadcrumb" className="pt-10 text-sm">
+        <nav aria-label={t.landmarks.breadcrumb} className="pt-10 text-sm">
           <Link href={`/${locale}#work`} className="inline-flex items-center gap-1.5 text-muted transition hover:text-accent">
             <span aria-hidden="true" className="rtl:-scale-x-100">←</span> {t.backToWork}
           </Link>
