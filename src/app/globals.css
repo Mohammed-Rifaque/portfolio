@@ -921,22 +921,32 @@ button:focus:not(:focus-visible) {
   .glance-pulse { animation: none; }
 }
 
-/* Chat avatar lip sync: a mouth over the avatar's lips that opens with --level (0–1, set while speaking). */
-.avatar-mouth {
+/* Speaking avatar: a soft accent glow over the photo, brightening with --level (0–1). */
+.avatar-glow {
   position: absolute;
-  left: 50.4%;
-  top: 71.4%;
-  width: 15%;
-  height: calc(1% + var(--level, 0) * 8.5%);
-  transform: translate(-50%, -35%);
-  border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
-  background:
-    linear-gradient(#f4f1ee 0 22%, transparent 22%) top / 100% 100% no-repeat,
-    radial-gradient(ellipse at 50% 85%, #b2474f 0 30%, transparent 32%),
-    #3a1216;
-  box-shadow: 0 0 0 1.5px #8d4b45;
-  opacity: min(1, calc(var(--level, 0) * 6));
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 78%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 60%);
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--level, 0) * 1.4);
+  transition: opacity 0.12s linear;
   pointer-events: none;
+}
+/* Voice ripples: two rings that ease outward from the avatar while it speaks. */
+.chat-avatar-big.is-speaking::before,
+.chat-avatar-big.is-speaking::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  animation: voice-ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  pointer-events: none;
+}
+.chat-avatar-big.is-speaking::after { animation-delay: 1.2s; }
+@keyframes voice-ripple {
+  from { transform: scale(1); opacity: 0.7; }
+  to { transform: scale(1.45); opacity: 0; }
 }
 .chat-avatar-big { --ring: 6px; }
 .chat-avatar-big.is-speaking {
@@ -953,4 +963,5 @@ button:focus:not(:focus-visible) {
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-avatar-big.is-speaking { transform: none; }
+  .chat-avatar-big.is-speaking::before, .chat-avatar-big.is-speaking::after { animation: none; opacity: 0; }
 }

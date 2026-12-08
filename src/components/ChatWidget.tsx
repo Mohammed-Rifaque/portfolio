@@ -1286,8 +1286,8 @@ export function ChatWidget({
       talk ? (
         <span className={`relative block overflow-hidden rounded-full ${cls}`}>
           <img src={photoUrl} alt="" width={size} height={size} className="h-full w-full object-cover" />
-          {/* Lip sync: a mouth over the avatar's lips that opens with the voice level (--level). */}
-          <span aria-hidden="true" className="avatar-mouth" />
+          {/* Voice glow: a soft light that brightens with the voice level (--level). */}
+          <span aria-hidden="true" className="avatar-glow" />
         </span>
       ) : (
         <img
