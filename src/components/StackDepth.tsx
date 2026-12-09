@@ -19,7 +19,8 @@ export function StackDepth() {
           io.unobserve(e.target);
         }
       }),
-      { threshold: 0.2 },
+      // Any part 15% above the bottom edge counts, so even a panel taller than a phone screen opens.
+      { threshold: 0, rootMargin: "0px 0px -15% 0px" },
     );
     panels.forEach((p) => io.observe(p));
     if (panels.length < 2) return () => io.disconnect();
