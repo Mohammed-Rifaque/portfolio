@@ -85,11 +85,13 @@ void main(){
   vLetter = aLetter * word;
   vElec = head;
   vHet = step(1.5, aX.z) * mol;
-  // Zooming spreads the globe's dots apart, so they grow with it: the India/Qatar border most, so it
-  // stays a continuous line; the land a little, so the map still reads as dots.
+  // Zooming spreads the globe's dots apart, so they grow with it: the India/Qatar border a bit more
+  // (its dots are packed closely, so it stays a continuous line); the land a little.
   float edgeDot = step(0.1, pin) * (1.0 - step(0.9, pin));
-  float zoomGrow = mix(1.0, pow(uZoom, mix(0.5, 0.9, edgeDot)), globe);
-  gl_PointSize = uDpr * zoomGrow * (mix(1.9 + r * 1.3 + globe * (step(0.9, pin) * 2.4 + edgeDot * 0.4), 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
+  float zoomGrow = mix(1.0, pow(uZoom, mix(0.5, 0.7, edgeDot)), globe);
+  // Border dots are all one size (no random size), so they read as a fine line, not beads.
+  float edgeOn = edgeDot * globe;
+  gl_PointSize = uDpr * zoomGrow * (mix(1.9 + r * 1.3 * (1.0 - edgeOn) - edgeOn * 0.3 + globe * step(0.9, pin) * 2.4, 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
 }`;
 
 const FRAG = `
@@ -302,7 +304,7 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
   const land = landDots(sphere - grid);
   // India and Qatar are outlined in a lighter tint (meta.y = 0.6), so the two places stand out.
   const outline = [...INDIA_OUTLINE, ...QATAR_OUTLINE];
-  const edge = Math.min(outline.length / 2, Math.floor(n * 0.15));
+  const edge = Math.min(outline.length / 2, Math.floor(n * 0.19));
   const edgeFrom = sphere - edge;
   for (let i = grid; i < sphere; i++) {
     let la: number, lo: number;
