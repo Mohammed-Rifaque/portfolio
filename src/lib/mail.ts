@@ -30,7 +30,10 @@ export function mailConfigured() {
 export async function sendContactMail(m: MailMessage) {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
-  if (!user || !pass) return false;
+  if (!user || !pass) {
+    console.warn(`[mail] not sent: GMAIL_USER ${user ? "set" : "missing"}, GMAIL_APP_PASSWORD ${pass ? "set" : "missing"}`);
+    return false;
+  }
   const to = process.env.CONTACT_TO || user;
   const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
 
@@ -56,7 +59,7 @@ ${meta ? `<p style="color:#888;font-size:12px;margin:18px 0 0">${esc(meta)}</p>`
 ${m.adminUrl ? `<p style="font-size:13px"><a href="${esc(m.adminUrl)}">Open in the dashboard inbox</a></p>` : ""}
 </div>`;
 
-  await transport.sendMail({
+  const info = await transport.sendMail({
     from: { name: "Portfolio contact form", address: user },
     to,
     replyTo: m.email ? { name: line(m.name, 80) || m.email, address: line(m.email, 200) } : undefined,
@@ -64,6 +67,7 @@ ${m.adminUrl ? `<p style="font-size:13px"><a href="${esc(m.adminUrl)}">Open in t
     text,
     html,
   });
+  console.info(`[mail] contact email sent (${info.accepted.length} accepted, ${info.rejected.length} rejected)`);
   return true;
 }
 
@@ -71,7 +75,10 @@ ${m.adminUrl ? `<p style="font-size:13px"><a href="${esc(m.adminUrl)}">Open in t
 export async function sendPlainMail(to: string, subject: string, paragraphs: string[], link?: { href: string; label: string }) {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
-  if (!user || !pass) return false;
+  if (!user || !pass) {
+    console.warn("[mail] not sent: Gmail settings missing");
+    return false;
+  }
   const transport = nodemailer.createTransport({ service: "gmail", auth: { user, pass } });
   const text = [...paragraphs, link && `${link.label}: ${link.href}`].filter(Boolean).join("\n\n");
   const html = `<div style="font:15px/1.55 system-ui,sans-serif;color:#111;max-width:560px">
@@ -79,5 +86,6 @@ ${paragraphs.map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("\n")}
 ${link ? `<p><a href="${esc(link.href)}" style="display:inline-block;background:#0f766e;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">${esc(link.label)}</a></p>` : ""}
 </div>`;
   await transport.sendMail({ from: { name: "Portfolio dashboard", address: user }, to: line(to, 1000), subject: line(subject), text, html });
+  console.info(`[mail] sent: ${line(subject, 60)}`);
   return true;
 }

@@ -59,7 +59,12 @@ export async function db() {
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!url) return null;
   client ??= neon(url);
-  ready ??= ensureSchema(client).catch((err) => {
+  // Two cold starts creating the same table at once can collide (duplicate pg_type); the second
+  // attempt then finds the table and passes.
+  ready ??= ensureSchema(client).catch(async (err) => {
+    if (/duplicate key|already exists/i.test(String(err))) return ensureSchema(client!);
+    throw err;
+  }).catch((err) => {
     ready = null; // retry on the next request
     throw err;
   });
