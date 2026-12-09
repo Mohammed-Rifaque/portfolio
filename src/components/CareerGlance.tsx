@@ -178,9 +178,13 @@ export function CareerGlance({
             rows.map((r, i) => {
               const x0 = Math.min(x(r.s), x(r.e));
               const bw = Math.abs(x(r.e) - x(r.s));
-              const name = r.company.replace(/\s*(pvt\.?|ltd\.?|private|limited)\s*/gi, " ").trim();
+              const full = r.company.replace(/\s*(pvt\.?|ltd\.?|private|limited)\s*/gi, " ").trim();
               // Rough label width; place it inside the bar if it fits, else on whichever side has room.
-              const lw = name.length * 7 + (r.logoUrl ? 34 : 10);
+              const width = (n: string) => n.length * 7 + (r.logoUrl ? 34 : 10);
+              const room = Math.max(bw - 10, rtl ? x0 - 10 : w - (x0 + bw + 10), rtl ? w - (x0 + bw + 10) : x0 - 10);
+              // On a narrow chart a long name may fit nowhere: fall back to its first word (the full name is in the aria-label).
+              const name = width(full) <= room ? full : full.split(" ")[0];
+              const lw = width(name);
               const inside = bw > lw + 10;
               const current = !r.end;
               const after = rtl ? x0 - 10 >= lw : w - (x0 + bw + 10) >= lw;

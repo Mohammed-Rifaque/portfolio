@@ -47,7 +47,7 @@ export async function SiteFooter({
   }[];
 
   return (
-    <footer className="border-t border-line">
+    <footer className="border-t border-line pb-20 md:pb-0">
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-[1fr_auto_auto] md:items-start">
         <div>
           <Logo name={profile.name} />

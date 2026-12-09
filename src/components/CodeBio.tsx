@@ -119,10 +119,10 @@ export function CodeBio({ name, file, comment, fields }: { name: string; file: s
       </div>
       <div className="relative overflow-x-auto p-5 sm:p-6">
         {/* The finished code, invisible, holds the box at its final size. */}
-        <pre aria-label={full} className="invisible whitespace-pre font-mono text-[13px] leading-6 sm:text-sm">
+        <pre aria-label={full} className="invisible whitespace-pre-wrap break-words font-mono text-[13px] leading-6 sm:whitespace-pre sm:text-sm">
           {full}
         </pre>
-        <pre aria-hidden="true" className="absolute inset-5 whitespace-pre font-mono text-[13px] leading-6 sm:inset-6 sm:text-sm">
+        <pre aria-hidden="true" className="absolute inset-5 whitespace-pre-wrap break-words font-mono text-[13px] leading-6 sm:inset-6 sm:whitespace-pre sm:text-sm">
           <Code toks={toks} upto={n} />
           <span className={`code-caret ${done ? "is-done" : ""}`} />
         </pre>
