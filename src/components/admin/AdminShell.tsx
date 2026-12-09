@@ -25,16 +25,16 @@ export function AdminShell({
   return (
     <div className="min-h-dvh bg-bg">
       <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6 md:h-16 md:flex-nowrap">
-          <Link href="/admin" className="group flex h-14 items-center gap-2.5 md:h-auto">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6 xl:h-16 xl:flex-nowrap">
+          <Link href="/admin" className="group flex h-14 items-center gap-2.5 xl:h-auto">
             <Monogram className="h-8 w-10" />
             <span className="font-display font-semibold max-[379px]:sr-only">Dashboard</span>
           </Link>
-          <div className="order-last -mx-4 w-[calc(100%+2rem)] border-t border-line px-4 md:order-none md:mx-0 md:w-auto md:min-w-0 md:border-0 md:px-0">
+          <div className="order-last -mx-4 w-[calc(100%+2rem)] border-t border-line px-4 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6 xl:order-none xl:mx-0 xl:w-auto xl:min-w-0 xl:border-0 xl:px-0">
             <AdminNav links={links} />
           </div>
           <div className="ms-auto flex items-center gap-2">
-            <a href="/en" target="_blank" rel="noreferrer" className="hidden rounded-full px-3 py-1.5 text-sm text-muted hover:text-text lg:block">
+            <a href="/en" target="_blank" rel="noreferrer" className="hidden rounded-full px-3 py-1.5 text-sm text-muted hover:text-text lg:block xl:hidden">
               View site ↗
             </a>
             <ThemeToggle />
@@ -46,7 +46,7 @@ export function AdminShell({
                   {user.email[0]?.toUpperCase()}
                 </span>
               )}
-              <span className="hidden text-xs leading-tight sm:block">
+              <span className="hidden text-xs leading-tight sm:block xl:hidden">
                 <span className="block max-w-40 truncate font-medium">{user.name || user.email}</span>
                 <span className="text-muted">{user.roleLabel}</span>
               </span>

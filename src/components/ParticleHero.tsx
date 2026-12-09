@@ -298,7 +298,7 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
   const land = landDots(sphere - grid);
   // India and Qatar are outlined in a lighter tint (meta.y = 0.6), so the two places stand out.
   const outline = [...INDIA_OUTLINE, ...QATAR_OUTLINE];
-  const edge = Math.min(outline.length / 2, Math.floor(n * 0.08));
+  const edge = Math.min(outline.length / 2, Math.floor(n * 0.15));
   const edgeFrom = sphere - edge;
   for (let i = grid; i < sphere; i++) {
     let la: number, lo: number;
