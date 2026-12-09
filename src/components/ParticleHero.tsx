@@ -65,7 +65,10 @@ void main(){
   float atom = m1 * (1.0 - m2);
   float mol = m2 * (1.0 - m3);
   float globe = m3 * (1.0 - m4);
-  p += 0.01 * (1.0 - word) * vec3(sin(uTime * 0.7 + r * 40.0), cos(uTime * 0.6 + r * 31.0), sin(uTime * 0.5 + r * 17.0));
+  // A gentle shimmer on every dot, except the India/Qatar border, which must stay on its line.
+  float edgeDot = step(0.1, pin) * (1.0 - step(0.9, pin));
+  float edgeOn = edgeDot * globe;
+  p += 0.01 * (1.0 - word) * (1.0 - edgeOn) * vec3(sin(uTime * 0.7 + r * 40.0), cos(uTime * 0.6 + r * 31.0), sin(uTime * 0.5 + r * 17.0));
   float z = p.z + 3.2;
   vec2 clip = p.xy / z * uScale;
   clip.x /= uAspect;
@@ -78,7 +81,7 @@ void main(){
   float bond = step(aX.z, 0.5) * mol;         // molecule bonds are quieter than its atoms
   // The globe's far side nearly vanishes, so the continents in front read as a map.
   float face = mix(0.3 + 0.65 * back, 0.05 + 0.9 * back * back, globe);
-  float base = mix(0.95, face, max(globe, mol * 0.6)) * (0.6 + 0.4 * r) * (1.0 - 0.15 * bond);
+  float base = mix(0.95, face, max(globe, mol * 0.6)) * mix(0.6 + 0.4 * r, 1.0, edgeOn) * (1.0 - 0.15 * bond);
   float head = elec * atom * (1.0 - fract(aX.y));   // 1 at the electron, fading along its trail
   vAlpha = mix(base, 1.0, max(word, head)) * (1.0 - 0.55 * uSpread);
   vPin = pin * globe;
@@ -87,10 +90,8 @@ void main(){
   vHet = step(1.5, aX.z) * mol;
   // Zooming spreads the globe's dots apart, so they grow with it: the India/Qatar border a bit more
   // (its dots are packed closely, so it stays a continuous line); the land a little.
-  float edgeDot = step(0.1, pin) * (1.0 - step(0.9, pin));
   float zoomGrow = mix(1.0, pow(uZoom, mix(0.5, 0.7, edgeDot)), globe);
-  // Border dots are all one size (no random size), so they read as a fine line, not beads.
-  float edgeOn = edgeDot * globe;
+  // Border dots are all one size and brightness (nothing random), so they read as a fine line.
   gl_PointSize = uDpr * zoomGrow * (mix(1.9 + r * 1.3 * (1.0 - edgeOn) - edgeOn * 0.3 + globe * step(0.9, pin) * 2.4, 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
 }`;
 
