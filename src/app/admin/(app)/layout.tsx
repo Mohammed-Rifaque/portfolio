@@ -23,6 +23,7 @@ export default async function AdminAppLayout({ children }: { children: React.Rea
     { href: "/admin/activity", label: "Activity log", show: can(user.role, "activity:view") },
     { href: "/admin/translations", label: "Translations", show: can(user.role, "content:manage") },
     { href: "/admin/users", label: "Users & roles", show: can(user.role, "users:manage") },
+    { href: "/admin/account", label: "Account", show: true },
   ].filter((l) => l.show);
 
   return (

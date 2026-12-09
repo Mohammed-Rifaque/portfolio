@@ -729,6 +729,8 @@ export function ChatWidget({
     VOICE_LANGS.find((v) => v.code.startsWith(locale + "-"))?.code ?? "en-US",
   );
   const [speaking, setSpeaking] = useState(false);
+  // Which reply is being read aloud, so only that one shows Stop.
+  const [spokenText, setSpokenText] = useState<string | null>(null);
   // Full-screen mode: a large talking avatar beside the conversation.
   const [max, setMax] = useState(false);
   // Last time real speech gave us a signal (word boundary or audio level); see the talking fallback below.
@@ -869,6 +871,7 @@ export function ChatWidget({
   }
 
   function speak(text: string, source: "gemini" | "local" = "gemini") {
+    setSpokenText(text);
     if (!canSpeak) {
       if (source !== "local") cloudSpeak(text, replyLang(text, locale));
       return;
@@ -1484,15 +1487,16 @@ export function ChatWidget({
                           <button
                             type="button"
                             onClick={() => {
-                              if (speaking) stopVoice();
+                              if (speaking && spokenText === m.text) stopVoice();
                               else {
+                                // Reading another reply: speak() cancels the current one first.
                                 track("chat_voice", { kind: "tts_play" });
                                 speak(m.text);
                               }
                             }}
                             className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted transition hover:border-accent hover:text-accent"
                           >
-                            {speaking ? (
+                            {speaking && spokenText === m.text ? (
                               <VoiceBars className="voice-bars-sm" />
                             ) : (
                               <VolumeUp
@@ -1500,7 +1504,7 @@ export function ChatWidget({
                                 className="h-3.5 w-3.5"
                               />
                             )}
-                            {speaking ? t.stopListen : t.listen}
+                            {speaking && spokenText === m.text ? t.stopListen : t.listen}
                           </button>
                         )}
                         {m.status === "interrupted" && (

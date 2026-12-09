@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- Google profile photos are tiny and come from varying hosts */
+import { Monogram } from "@/components/Logo";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AdminNav } from "@/components/admin/AdminNav";
@@ -25,11 +26,8 @@ export function AdminShell({
     <div className="min-h-dvh bg-bg">
       <header className="sticky top-0 z-20 border-b border-line bg-bg/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 sm:px-6 md:h-16 md:flex-nowrap">
-          <Link href="/admin" className="flex h-14 items-center gap-2.5 md:h-auto">
-            <svg viewBox="0 0 32 32" className="h-8 w-8" aria-hidden="true">
-              <rect width="32" height="32" rx="9" className="fill-accent" />
-              <path d="M11 23.5V8.5h6.2a4.6 4.6 0 0 1 0 9.2H11m6.1 0 5.4 5.8" fill="none" className="stroke-bg" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          <Link href="/admin" className="group flex h-14 items-center gap-2.5 md:h-auto">
+            <Monogram className="h-8 w-10" />
             <span className="font-display font-semibold max-[379px]:sr-only">Dashboard</span>
           </Link>
           <div className="order-last -mx-4 w-[calc(100%+2rem)] border-t border-line px-4 md:order-none md:mx-0 md:w-auto md:min-w-0 md:border-0 md:px-0">

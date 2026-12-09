@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Close, ChevronLeft, ChevronRight, Maximize } from "@carbon/icons-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Add, Close, ChevronLeft, ChevronRight, Maximize, Subtract } from "@carbon/icons-react";
 import { HeroCanvas } from "@/components/HeroCanvas";
 import { MONOGRAM } from "@/components/Logo";
+import { INDIA_OUTLINE, QATAR_OUTLINE } from "@/components/countryOutlines";
+import { landDots } from "@/components/landMask";
 
 /**
  * "Career journey" particle scene for the hero, in plain WebGL (no 3D library, ~4 KB gz).
  * One cloud of points loops through four shapes, holding each for a few seconds:
  *   the CMR logo → an atom whose electrons race round their orbits with comet trails →
- *   a slowly turning ball-and-stick molecule → a dotted globe turned to South India, with three
+ *   a slowly turning ball-and-stick molecule → a dotted globe turned to South India and Qatar, with three
  *   glowing pins joined by an arc → back to the logo.
  * Each point carries its position in every shape; the vertex shader blends them with a
  * per-point delay (uMorph), adds a slow drift, mouse parallax and a gentle push away from the pointer.
@@ -22,7 +24,7 @@ import { MONOGRAM } from "@/components/Logo";
 const VERT = `
 attribute vec3 aA; attribute vec3 aB; attribute vec3 aC; attribute vec3 aD;
 attribute vec2 aMeta; attribute float aLetter; attribute vec3 aX;
-uniform float uMorph, uTime, uScale, uDpr, uAspect;
+uniform float uMorph, uTime, uScale, uDpr, uAspect, uSpread;
 uniform vec2 uPointer, uTilt;
 varying float vAlpha; varying float vPin; varying float vLetter; varying float vElec; varying float vHet;
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
@@ -57,6 +59,8 @@ void main(){
   float change = sin(3.14159 * fract(clamp(uMorph, 0.0, 3.999))) * step(0.001, fract(uMorph));
   p.z -= change * 0.25 * (r - 0.5);
   p = rotY(uTilt.x) * rotX(uTilt.y) * p;
+  // Scrolling away from the hero gently scatters the cloud outwards (0 at the top of the page).
+  p *= 1.0 + uSpread * (0.25 + r * 0.9);
   float word = clamp(1.0 - m1 + m4, 0.0, 1.0);      // logo showing
   float atom = m1 * (1.0 - m2);
   float mol = m2 * (1.0 - m3);
@@ -72,14 +76,16 @@ void main(){
   gl_Position = vec4(clip, 0.0, 1.0);
   float back = smoothstep(-1.0, 0.6, -p.z);  // far sides fade (globe, molecule)
   float bond = step(aX.z, 0.5) * mol;         // molecule bonds are quieter than its atoms
-  float base = mix(0.95, 0.3 + 0.65 * back, max(globe, mol * 0.6)) * (0.6 + 0.4 * r) * (1.0 - 0.15 * bond);
+  // The globe's far side nearly vanishes, so the continents in front read as a map.
+  float face = mix(0.3 + 0.65 * back, 0.05 + 0.9 * back * back, globe);
+  float base = mix(0.95, face, max(globe, mol * 0.6)) * (0.6 + 0.4 * r) * (1.0 - 0.15 * bond);
   float head = elec * atom * (1.0 - fract(aX.y));   // 1 at the electron, fading along its trail
-  vAlpha = mix(base, 1.0, max(word, head));
+  vAlpha = mix(base, 1.0, max(word, head)) * (1.0 - 0.55 * uSpread);
   vPin = pin * globe;
   vLetter = aLetter * word;
   vElec = head;
   vHet = step(1.5, aX.z) * mol;
-  gl_PointSize = uDpr * (mix(1.9 + r * 1.3 + vPin * 1.2, 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
+  gl_PointSize = uDpr * (mix(1.9 + r * 1.3 + globe * (step(0.9, pin) * 2.4 + step(0.1, pin) * (1.0 - step(0.9, pin)) * 0.4), 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
 }`;
 
 const FRAG = `
@@ -93,7 +99,7 @@ void main(){
   float core = smoothstep(0.22, 0.0, d);
   vec3 col = mix(mix(uColor, uPinColor, vPin), uInk, max(vLetter, vHet));
   col = mix(col, mix(uPinColor, uInk, 0.6), vElec * (0.6 + 0.4 * core));
-  gl_FragColor = vec4(col, a * mix(vAlpha, 0.45, vPin));
+  gl_FragColor = vec4(col, a * mix(vAlpha, 0.95, vPin));
 }`;
 
 /** Seconds each shape holds, then the morph time to the next one (logo, atom, molecule, globe). */
@@ -192,14 +198,16 @@ function markElectrons(n: number, x: Float32Array) {
     }
 }
 
-// Chennai → Trivandrum → Bengaluru (no labels are drawn; the path is the point).
+// No labels are drawn on the globe; the path is the point.
+/** Career path, joined by an arc in this order: Chennai → Thiruvananthapuram → Doha (Qatar projects). */
 const PINS: [number, number][] = [
   [13.08, 80.27],
   [8.52, 76.94],
-  [12.97, 77.59],
+  [25.29, 51.53],
 ];
-const VIEW_LON = 78.5;
-const VIEW_LAT = 14;
+// Turned so South India and Qatar both sit on the front of the globe.
+const VIEW_LON = 66;
+const VIEW_LAT = 16;
 
 function globePoint(lat: number, lon: number, r: number): [number, number, number] {
   const la = ((lat - VIEW_LAT) * Math.PI) / 180;
@@ -283,10 +291,30 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
   const R = 0.95;
   const special = Math.floor(n * 0.025); // pins + arc
   const sphere = n - special;
-  // Wireframe globe: 7 parallels and 10 meridians, so it reads as a globe at a glance
-  // (an even dusting of dots just looked like a disc).
+  // Globe = the continents as dots (real map, so India and Qatar are recognisable) over a faint
+  // wireframe of 7 parallels and 10 meridians that keeps it reading as a sphere.
   const PAR = 7, MER = 10;
-  for (let i = 0; i < sphere; i++) {
+  const grid = Math.floor(sphere * 0.12);
+  const land = landDots(sphere - grid);
+  // India and Qatar are outlined in a lighter tint (meta.y = 0.6), so the two places stand out.
+  const outline = [...INDIA_OUTLINE, ...QATAR_OUTLINE];
+  const edge = Math.min(outline.length / 2, Math.floor(n * 0.08));
+  const edgeFrom = sphere - edge;
+  for (let i = grid; i < sphere; i++) {
+    let la: number, lo: number;
+    if (i >= edgeFrom) {
+      // Evenly thinned when the budget is small (phones), so the outline stays continuous.
+      const k = Math.floor(((i - edgeFrom) * (outline.length / 2)) / edge) * 2;
+      la = outline[k]; lo = outline[k + 1];
+      meta[i * 2 + 1] = 0.6;
+    } else {
+      // Spare points stack on existing dots, so the globe still uses the full budget.
+      [la, lo] = land[(i - grid) % land.length];
+    }
+    const p = globePoint(la, lo, R * (i >= edgeFrom ? 1.004 : 1));
+    out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
+  }
+  for (let i = 0; i < grid; i++) {
     let x: number, y: number, z: number;
     const t = Math.random() * Math.PI * 2;
     if (i % 2 === 0) {
@@ -310,7 +338,9 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
       // Arc along the career path, lifted off the surface.
       const t = Math.random() * 2, seg = Math.floor(t), f = t - seg;
       const a = PINS[seg], b = PINS[seg + 1];
-      const q = globePoint(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, R * (1 + 0.06 * Math.sin(Math.PI * f)));
+      // Longer hops arc higher, so the India → Qatar leg reads as a flight path.
+      const lift = 0.04 + 0.004 * Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const q = globePoint(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, R * (1 + lift * Math.sin(Math.PI * f)));
       p = q;
     }
     out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
@@ -335,6 +365,14 @@ export type SceneLabels = {
   prev: string;
   legendReact: string;
   legendJs: string;
+  /** Names for the globe pins, in PINS order. */
+  places?: string[];
+  zoomIn?: string;
+  zoomOut?: string;
+  /** One line per pin: what happened there (shown when a pin is clicked). */
+  placeNotes?: string[];
+  /** "Open in Google Maps" link text. */
+  openMap?: string;
   stages: { title: string; text: string }[];
   /** Short explanation per concept tag (keyed by the tag text, plus "state" for the nucleus). */
   concepts?: Record<string, string>;
@@ -346,7 +384,12 @@ export type SceneLabels = {
 };
 
 /** What the visitor clicked in the scene: an atom (or the nucleus), a bond between two atoms, or the orbiting electrons. */
-type Pick = { k: "atom"; i: number } | { k: "bond"; a: number; b: number } | { k: "flow" };
+type Pick = { k: "atom"; i: number } | { k: "bond"; a: number; b: number } | { k: "flow" } | { k: "place"; i: number };
+
+/** 13.08 → "13.08° N" (latitude) / "80.27° E" (longitude). */
+function fmtCoord(v: number, pos: string, neg: string) {
+  return `${Math.abs(v).toFixed(2)}° ${v >= 0 ? pos : neg}`;
+}
 
 /** Rotations matching the shader's mat3 helpers (column-major), for placing labels on atoms. */
 function rotYv([x, y, z]: number[], a: number) {
@@ -375,7 +418,22 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
   const stageRef = useRef(0);
   const tagRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const nucleusRef = useRef<HTMLButtonElement | null>(null);
+  const placeRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const placePos = useRef<number[][]>([]);
+  // Drag to spin: yaw/pitch the visitor added, the fling speed, and whether this press became a drag
+  // (so letting go after a drag doesn't also count as a click).
+  const drag = useRef({ yaw: 0, pitch: 0, vy: 0, vp: 0, down: false, moved: false, x: 0, y: 0 });
+  // Zoom while exploring (wheel, pinch or the +/− buttons), 1 = fit. Two fingers down = pinching.
+  const zoom = useRef(1);
+  const touches = useRef(new Map<number, [number, number]>());
+  const pinch = useRef(0);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  // The box holding the canvas, and where it was just before opening / closing, so the change can
+  // glide (FLIP) instead of jumping between the hero and full screen.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const flipFrom = useRef<DOMRect | null>(null);
+  // Legend filter in the molecule stage: 1 = highlight the React ideas, 2 = the JavaScript ones.
+  const [only, setOnly] = useState<0 | 1 | 2>(0);
   useEffect(() => {
     focusRef.current = focus;
     stageRef.current = stage;
@@ -391,7 +449,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     }
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const small = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
-    const N = small ? 3500 : 7000;
+    const N = small ? 2400 : 7000;
 
     const compile = (type: number, src: string) => {
       const s = gl.createShader(type)!;
@@ -436,7 +494,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     const u = (name: string) => gl.getUniformLocation(prog, name);
     const U = {
       morph: u("uMorph"), time: u("uTime"), scale: u("uScale"), dpr: u("uDpr"), aspect: u("uAspect"),
-      pointer: u("uPointer"), tilt: u("uTilt"), color: u("uColor"), pin: u("uPinColor"), ink: u("uInk"),
+      pointer: u("uPointer"), tilt: u("uTilt"), color: u("uColor"), pin: u("uPinColor"), ink: u("uInk"), spread: u("uSpread"),
     };
 
     const setColors = () => {
@@ -451,20 +509,26 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
 
     let dpr = 1, w = 0, h = 0;
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const r = canvas.getBoundingClientRect();
-      w = r.width; h = r.height;
+      dpr = Math.min(window.devicePixelRatio || 1, small ? 1.25 : 1.5);
+      // Layout size, not getBoundingClientRect: the open/close zoom scales the box, and measuring
+      // mid-animation left the place labels drifting off their pins.
+      w = canvas.clientWidth; h = canvas.clientHeight;
       canvas.width = Math.max(1, Math.round(w * dpr));
       canvas.height = Math.max(1, Math.round(h * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform1f(U.dpr, dpr);
       gl.uniform1f(U.aspect, w / Math.max(h, 1));
-      if (!running) draw(performance.now());
+      // Resizing clears the canvas; draw straight away so a blank frame never reaches the screen.
+      draw(performance.now());
     };
 
     const pointer = { x: 9, y: 9, tx: 9, ty: 9 };
     const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
-    let raf = 0, running = false, onScreen = true;
+    // Final turn of the scene this frame: pointer tilt + scroll turn + the visitor's drag.
+    const view = { x: 0, y: 0 };
+    let raf = 0, running = false, onScreen = true, frame = 0;
+    // How far the visitor has scrolled past the hero (0..1), eased into the scatter each frame.
+    let scrollTarget = 0, spread = 0;
     const start0 = performance.now();
     // The loop's own clock pauses while the visitor is exploring; spins keep the real time.
     let clock = 0, last = start0, morph = 0, scale = 2.6, wasFocus = false;
@@ -475,7 +539,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       const molW = Math.max(0, 1 - Math.abs(morph - 2) / 0.45);
       const atomW = Math.max(0, 1 - Math.abs(morph - 1) / 0.45);
       const project = (v: number[]) => {
-        const q = rotYv(rotXv(v, tilt.y), tilt.x);
+        const q = rotYv(rotXv(v, view.y), view.x);
         const z = q[2] + 3.2;
         const cx = ((q[0] / z) * scale) / (w / Math.max(h, 1));
         const cy = (q[1] / z) * scale;
@@ -494,6 +558,21 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
         }
         el.style.opacity = String(molW * (depth > 0.15 ? 0.45 : 1));
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -160%)`;
+      });
+      // Place names ride on the globe pins (same turn as the shader's globe).
+      const globeW = Math.max(0, 1 - Math.abs(morph - 3) / 0.45);
+      PINS.forEach(([la, lo], i) => {
+        const el = placeRefs.current[i];
+        if (!el) return;
+        if (globeW <= 0) {
+          el.style.opacity = "0";
+          return;
+        }
+        const [x, y, depth] = project(rotYv(globePoint(la, lo, 0.95), 0.25 * Math.sin(t * 0.25)));
+        placePos.current[i] = [x, y];
+        el.style.pointerEvents = globeW > 0.6 && depth <= 0 ? "auto" : "none";
+        el.style.opacity = String(globeW * (depth > 0 ? 0.35 : 1));
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${i === 2 ? "-100%" : "0"}, -50%) translateX(${i === 2 ? "-10px" : "10px"})`;
       });
       const n = nucleusRef.current;
       if (n) {
@@ -519,7 +598,8 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
         morph = reduce ? 0 : morphAt(clock);
       }
       wasFocus = focused;
-      scale += ((focused ? 2.9 : 2.6) - scale) * 0.08;
+      if (!focused) zoom.current = 1;
+      scale += ((focused ? 2.9 * zoom.current : 2.6) - scale) * 0.08;
       gl.uniform1f(U.scale, scale);
       pointer.x += (pointer.tx - pointer.x) * 0.15;
       pointer.y += (pointer.ty - pointer.y) * 0.15;
@@ -528,15 +608,33 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       gl.uniform1f(U.morph, morph);
       morphRef.current = morph;
       gl.uniform1f(U.time, t);
-      placeTags(t);
       gl.uniform2f(U.pointer, pointer.x, pointer.y);
-      gl.uniform2f(U.tilt, tilt.x, tilt.y);
+      spread += ((focused || reduce ? 0 : scrollTarget) - spread) * 0.08;
+      gl.uniform1f(U.spread, spread);
+      // A fling keeps spinning and slows down; once still, the scene drifts back to face the front.
+      const d = drag.current;
+      if (!d.down) {
+        d.yaw += d.vy;
+        d.pitch += d.vp;
+        d.vy *= 0.94;
+        d.vp *= 0.94;
+        if (Math.abs(d.vy) + Math.abs(d.vp) < 0.002) {
+          d.yaw *= 0.985;
+          d.pitch *= 0.985;
+        }
+      }
+      // Scrolling also turns the scene a little, so it feels like a 3D object you move past.
+      view.x = tilt.x + spread * 0.9 + d.yaw;
+      view.y = tilt.y + spread * 0.3 + d.pitch;
+      gl.uniform2f(U.tilt, view.x, view.y);
+      placeTags(t);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.POINTS, 0, N);
     };
     const loop = (now: number) => {
-      draw(now);
+      // On phones the resting scene is a faint background: 30 fps is plenty and keeps scrolling smooth.
+      if (!(small && !focusRef.current && frame++ % 2)) draw(now);
       raf = requestAnimationFrame(loop);
     };
     const start = () => {
@@ -562,6 +660,9 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     ro.observe(canvas);
     const onVis = () => (document.hidden ? stop() : start());
     const onMove = (e: PointerEvent) => {
+      // A finger dragging to scroll the page shouldn't shove the particles around; touch only
+      // steers the scene while it's open full screen.
+      if (e.pointerType !== "mouse" && !focusRef.current) return;
       const r = canvas.getBoundingClientRect();
       pointer.tx = ((e.clientX - r.left) / r.width) * 2 - 1;
       pointer.ty = -(((e.clientY - r.top) / r.height) * 2 - 1);
@@ -572,6 +673,17 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       pointer.tx = 9;
       pointer.ty = 9;
     };
+    // A finger has no hover: once it lifts, let the particles settle back instead of staying pushed.
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      onLeave();
+      tilt.tx = 0;
+      tilt.ty = 0;
+    };
+    const onScroll = () => {
+      scrollTarget = Math.min(1, Math.max(0, window.scrollY / Math.max(window.innerHeight * 0.85, 1)));
+    };
+    onScroll();
     const themeObs = new MutationObserver(() => {
       setColors();
       if (!running) draw(performance.now());
@@ -585,6 +697,9 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     canvas.addEventListener("webglcontextlost", lost);
     if (!reduce) {
       window.addEventListener("pointermove", onMove, { passive: true });
+      window.addEventListener("pointerup", onUp, { passive: true });
+      window.addEventListener("pointercancel", onUp, { passive: true });
+      window.addEventListener("scroll", onScroll, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
     }
     document.addEventListener("visibilitychange", onVis);
@@ -595,26 +710,62 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       themeObs.disconnect();
       canvas.removeEventListener("webglcontextlost", lost);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("scroll", onScroll);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const from = flipFrom.current;
+    const el = boxRef.current;
+    flipFrom.current = null;
+    if (!from || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = el.getBoundingClientRect();
+    if (!to.height) return;
+    // Uniform scale by height (the scene is sized by height), moving centre to centre.
+    const k = from.height / to.height;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transform: "none" }], {
+      duration: 550,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+    });
+  }, [focus]);
+
+  // The phone-only "Explore" button lives outside this component and asks for the scene by event.
+  useEffect(() => {
+    const onExplore = () => {
+      flipFrom.current = boxRef.current?.getBoundingClientRect() ?? null;
+      setPick(null);
+      setStage(Math.round(morphRef.current) % (labels?.stages.length ?? 4));
+      setFocus(true);
+    };
+    window.addEventListener("scene:explore", onExplore);
+    return () => window.removeEventListener("scene:explore", onExplore);
+  }, [labels]);
 
   useEffect(() => {
     if (!focus) return;
     const html = document.documentElement;
     const prev = html.style.overflow;
     html.style.overflow = "hidden";
+    // Lets the CSS lift the scene out of the faint phone background while it's open.
+    html.dataset.sceneFocus = "1";
     closeRef.current?.focus();
     const count = labels?.stages.length ?? 4;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        flipFrom.current = boxRef.current?.getBoundingClientRect() ?? null;
         setFocus(false);
         setPick(null);
       }
       const rtl = html.dir === "rtl";
       const step = (d: number) => {
         setPick(null);
+        setOnly(0);
         setStage((s) => (s + d + count) % count);
       };
       if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) step(1);
@@ -623,6 +774,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     window.addEventListener("keydown", onKey);
     return () => {
       html.style.overflow = prev;
+      delete html.dataset.sceneFocus;
       window.removeEventListener("keydown", onKey);
     };
   }, [focus, labels]);
@@ -631,8 +783,9 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
   const count = labels?.stages.length ?? 4;
   const current = labels?.stages[stage];
   const open = (p: Pick | null) => {
+    flipFrom.current = boxRef.current?.getBoundingClientRect() ?? null;
     setPick(p);
-    setStage(p ? (p.k === "flow" || (p.k === "atom" && p.i === NUCLEUS) ? 1 : 2) : Math.round(morphRef.current) % count);
+    setStage(p ? (p.k === "place" ? 3 : p.k === "flow" || (p.k === "atom" && p.i === NUCLEUS) ? 1 : 2) : Math.round(morphRef.current) % count);
     setFocus(true);
   };
   const openConcept = (i: number) => open({ k: "atom", i });
@@ -666,6 +819,17 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       }
       return bond;
     }
+    if (st === 3) {
+      let best = -1, bd = 36;
+      placePos.current.forEach(([x, y], i) => {
+        const d = Math.hypot(px - x, py - y);
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      });
+      if (best >= 0) return { k: "place", i: best };
+    }
     if (st === 1) {
       const [nx, ny] = nucPos.current;
       const d = Math.hypot(px - nx, py - ny);
@@ -674,22 +838,93 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     }
     return null;
   };
+  // Drag anywhere on the scene to spin it (mouse or finger); a short press is still a click.
+  const zoomBy = (f: number) => {
+    zoom.current = Math.min(3.5, Math.max(1, zoom.current * f));
+  };
+  const onDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || e.target !== e.currentTarget) return;
+    touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.current.size === 2) {
+      // Second finger: pinch to zoom instead of spinning.
+      const [a, b] = [...touches.current.values()];
+      pinch.current = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      drag.current.down = false;
+      drag.current.moved = true;
+      return;
+    }
+    Object.assign(drag.current, { down: true, moved: false, x: e.clientX, y: e.clientY, vy: 0, vp: 0 });
+  };
+  const onDrag = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.current.size === 2 && pinch.current) {
+      const [a, b] = [...touches.current.values()];
+      const dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      zoomBy(dist / pinch.current);
+      pinch.current = dist;
+      return;
+    }
+    const d = drag.current;
+    if (!d.down) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
+    d.moved = true;
+    d.vy = Math.max(-0.12, Math.min(0.12, dx * 0.008));
+    d.vp = Math.max(-0.08, Math.min(0.08, dy * 0.006));
+    d.yaw += dx * 0.008;
+    d.pitch = Math.max(-0.9, Math.min(0.9, d.pitch + d.vp));
+    d.x = e.clientX;
+    d.y = e.clientY;
+  };
+  const onUp = (e?: React.PointerEvent) => {
+    if (e) touches.current.delete(e.pointerId);
+    if (touches.current.size < 2) pinch.current = 0;
+    drag.current.down = false;
+  };
+  /** True (once) if the press that ended in this click was really a drag. */
+  const wasDrag = () => {
+    const m = drag.current.moved;
+    drag.current.moved = false;
+    return m;
+  };
   const isPicked = (i: number) => (pick?.k === "atom" && pick.i === i) || (pick?.k === "bond" && (pick.a === i || pick.b === i));
   const go = (d: number) => {
     setPick(null);
+    setOnly(0);
     setStage((s) => (s + d + count) % count);
   };
   const conceptName = concept === null ? "" : concept === NUCLEUS ? "state" : CONCEPTS[concept];
   const conceptText = concept === null ? "" : labels?.concepts?.[conceptName] ?? "";
   const bondNames = pick?.k === "bond" ? [CONCEPTS[pick.a], CONCEPTS[pick.b]] : [];
-  const tagBase = "scene-tag absolute start-0 top-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[11px] opacity-0 transition-[box-shadow,background-color] hover:bg-surface hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent";
+  const tagBase = "scene-tag absolute start-0 top-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[11px] opacity-0 transition-[box-shadow,background-color] hover:bg-surface hover:shadow-md focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:px-2.5 pointer-coarse:py-1.5 pointer-coarse:text-xs";
   return (
     <div className={focus ? "scene-focus fixed inset-0 z-[90] bg-bg/95 backdrop-blur-sm" : "absolute inset-0"}>
       {/* In focus mode the scene keeps to the top of the screen, clear of the caption panel. */}
-      <div className={focus ? "absolute inset-x-0 top-0 bottom-[min(22rem,40%)]" : "absolute inset-0"}>
+      <div ref={boxRef} className={focus ? "absolute inset-x-0 top-0 bottom-[min(24rem,46%)] md:bottom-[min(22rem,40%)]" : "absolute inset-0"}>
       <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
       {/* Concept tags (desktop only: on phones the scene is a faint background). Click one to learn what it means. */}
-      <div dir="ltr" className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden md:block">
+      <div dir="ltr" className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${focus ? "block" : "hidden md:block"}`}>
+        {PINS.map((_, i) => (
+          <button
+            type="button"
+            key={i}
+            tabIndex={focus && stage === 3 ? 0 : -1}
+            onClick={() => {
+              if (!focus) return open({ k: "place", i });
+              setPick({ k: "place", i });
+              setStage(3);
+            }}
+            ref={(el) => {
+              placeRefs.current[i] = el;
+            }}
+            className={`${tagBase} cursor-pointer border-accent/40 bg-surface/80 font-medium text-accent ${pick?.k === "place" && pick.i === i ? "!bg-accent !text-bg !opacity-100 ring-4 ring-accent-soft" : ""}`}
+          >
+            {labels?.places?.[i] ?? ["Chennai", "Trivandrum", "Qatar"][i]}
+          </button>
+        ))}
+      </div>
+      <div dir="ltr" className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${focus ? "block" : "hidden md:block"}`}>
         {MOL_ATOMS.map((a, i) => (
           <button
             type="button"
@@ -699,7 +934,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
             ref={(el) => {
               tagRefs.current[i] = el;
             }}
-            className={`${tagBase} cursor-help ${a[4] === 2 ? "border-line bg-surface/80 text-text" : "border-accent/40 bg-surface/80 text-accent"} ${isPicked(i) ? "!bg-accent !text-bg !opacity-100 ring-4 ring-accent-soft" : ""}`}
+            className={`${tagBase} cursor-help ${a[4] === 2 ? "border-line bg-surface/80 text-text" : "border-accent/40 bg-surface/80 text-accent"} ${isPicked(i) ? "!bg-accent !text-bg !opacity-100 ring-4 ring-accent-soft" : only && a[4] !== only ? "!opacity-15" : only ? "ring-2 ring-accent/60" : ""}`}
           >
             {CONCEPTS[i]}
           </button>
@@ -718,8 +953,14 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       {labels && !focus && (
         <button
           type="button"
-          onClick={(e) => open(e.detail ? hit(e.clientX, e.clientY) : null)}
-          className="scene-explore pointer-events-auto absolute inset-0 hidden cursor-zoom-in md:block"
+          onClick={(e) => {
+            if (!wasDrag()) open(e.detail ? hit(e.clientX, e.clientY) : null);
+          }}
+          onPointerDown={onDown}
+          onPointerMove={onDrag}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          className="scene-explore pointer-events-auto absolute inset-0 hidden cursor-zoom-in active:cursor-grabbing md:block"
           aria-label={labels.explore}
         >
           <span className="absolute bottom-4 end-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-2 text-xs font-medium text-muted backdrop-blur transition-colors hover:border-accent hover:text-accent">
@@ -733,28 +974,43 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="scene-title"
-          className="pointer-events-auto absolute inset-0"
+          className="pointer-events-auto absolute inset-0 touch-none"
           onClick={(e) => {
-            if (e.target !== e.currentTarget) return;
+            if (e.target !== e.currentTarget || wasDrag()) return;
             const p = hit(e.clientX, e.clientY);
             if (p) setPick(p);
           }}
+          onPointerDown={onDown}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onWheel={(e) => zoomBy(Math.exp(-e.deltaY * 0.0015))}
           onPointerMove={(e) => {
-            if (e.target === e.currentTarget) e.currentTarget.style.cursor = hit(e.clientX, e.clientY) ? "pointer" : "";
+            onDrag(e);
+            if (e.target === e.currentTarget) e.currentTarget.style.cursor = drag.current.down ? "grabbing" : hit(e.clientX, e.clientY) ? "pointer" : "grab";
           }}
         >
           <button
             ref={closeRef}
             type="button"
             onClick={() => {
+              flipFrom.current = boxRef.current?.getBoundingClientRect() ?? null;
               setFocus(false);
               setPick(null);
+              setOnly(0);
             }}
             aria-label={labels.close}
             className="icon-btn absolute end-5 top-5 bg-surface"
           >
             <Close aria-hidden="true" className="h-5 w-5" />
           </button>
+          <div className="absolute end-5 top-20 flex flex-col gap-2">
+            <button type="button" onClick={() => zoomBy(1.35)} aria-label={labels.zoomIn ?? "Zoom in"} className="icon-btn bg-surface">
+              <Add aria-hidden="true" className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => zoomBy(1 / 1.35)} aria-label={labels.zoomOut ?? "Zoom out"} className="icon-btn bg-surface">
+              <Subtract aria-hidden="true" className="h-5 w-5" />
+            </button>
+          </div>
           <div className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-2xl p-6 sm:p-10">
             <div className="rounded-2xl border border-line bg-surface/90 p-6 shadow-xl backdrop-blur sm:p-8">
               <p className="font-mono text-xs text-accent">
@@ -780,6 +1036,32 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
                       {labels.back}
                     </button>
                   )}
+                </div>
+              ) : pick?.k === "place" ? (
+                <div key={`p${pick.i}`} className="scene-text" aria-live="polite">
+                  <h2 id="scene-title" className="mt-2 font-display text-2xl font-medium text-accent sm:text-3xl">
+                    {labels.places?.[pick.i] ?? ["Chennai", "Trivandrum", "Qatar"][pick.i]}
+                  </h2>
+                  <p className="mt-2 font-mono text-sm text-muted" dir="ltr">
+                    {fmtCoord(PINS[pick.i][0], "N", "S")}, {fmtCoord(PINS[pick.i][1], "E", "W")}
+                  </p>
+                  {labels.placeNotes?.[pick.i] && <p className="mt-3 leading-relaxed text-muted">{labels.placeNotes[pick.i]}</p>}
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${PINS[pick.i][0]},${PINS[pick.i][1]}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-outline btn-sm"
+                    >
+                      {labels.openMap ?? "Open in Google Maps"}
+                    </a>
+                    {labels.back && (
+                      <button type="button" onClick={() => setPick(null)} className="btn btn-ghost btn-sm">
+                        <ChevronLeft aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
+                        {labels.back}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : pick?.k === "flow" ? (
                 <div key="flow" className="scene-text" aria-live="polite">
@@ -813,14 +1095,24 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
                   <p key={stage} className="scene-text mt-3 leading-relaxed text-muted">
                     {current.text}
                   </p>
-                  {(stage === 1 || stage === 2) && labels.conceptHint && <p className="mt-3 hidden text-sm text-accent md:block">{labels.conceptHint}</p>}
+                  {(stage === 1 || stage === 2) && labels.conceptHint && <p className="mt-3 text-sm text-accent">{labels.conceptHint}</p>}
                 </>
               )}
               {stage === 2 && !pick && (
-                <p className="mt-4 flex gap-4 text-xs text-muted">
-                  <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent" />{labels.legendReact}</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-text" />{labels.legendJs}</span>
-                </p>
+                <div className="mt-4 flex gap-2 text-xs text-muted">
+                  {([[1, labels.legendReact, "bg-accent"], [2, labels.legendJs, "bg-text"]] as const).map(([k, name, dot]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={only === k}
+                      onClick={() => setOnly((o) => (o === k ? 0 : k))}
+                      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 transition-colors ${only === k ? "border-accent text-text" : "border-line hover:border-accent hover:text-text"}`}
+                    >
+                      <span className={`h-2 w-2 rounded-full ${dot}`} />
+                      {name}
+                    </button>
+                  ))}
+                </div>
               )}
               <div className="mt-6 flex items-center justify-between gap-4">
                 <div className="flex gap-1.5" aria-hidden="true">

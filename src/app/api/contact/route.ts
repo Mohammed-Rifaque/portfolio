@@ -1,8 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { validateForm } from "@/lib/form-schema";
 import { getForm } from "@/lib/forms";
 import { isLocale } from "@/lib/i18n";
+import { sendContactMail } from "@/lib/mail";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -12,6 +13,7 @@ import { SITE_URL } from "@/lib/site";
  *  5. Google reCAPTCHA v3 score (when RECAPTCHA_SECRET_KEY is set)
  * Messages are stored in Postgres and shown in the dashboard (Messages), with the sender's IP,
  * approximate location, device and browser to help spot spam (the form tells senders this).
+ * Each saved message is also emailed via Gmail (see lib/mail.ts), after the response is sent.
  */
 
 const LIMIT = 5;
@@ -173,5 +175,19 @@ export async function POST(req: NextRequest) {
     console.error("[contact] could not save message", err);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
+  // Email a copy once the visitor has their answer; a mail failure never loses the message.
+  const ua = req.headers.get("user-agent") || "";
+  const country = req.headers.get("x-vercel-ip-country");
+  after(() =>
+    sendContactMail({
+      name,
+      email,
+      answers,
+      page: clean(body.page, 200) || null,
+      place: [city, country].filter(Boolean).join(", ") || null,
+      device: `${device(ua)}, ${browser(ua)}`,
+      adminUrl: `${SITE_URL}/admin/messages`,
+    }).catch((err) => console.error("[contact] email failed", err)),
+  );
   return NextResponse.json({ ok: true });
 }

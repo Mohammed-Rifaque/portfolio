@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { Cube } from "@carbon/icons-react";
 import type { SceneLabels } from "@/components/ParticleHero";
 
 // Loaded only in the browser, after the page is interactive, so it never delays the LCP text.
@@ -20,4 +21,24 @@ export function HeroScene({ labels }: { labels?: SceneLabels }) {
     return () => clearTimeout(t);
   }, []);
   return ready ? <ParticleHero labels={labels} /> : null;
+}
+
+/** Phone-only button that opens the particle scene full screen (the scene listens for this event). */
+export function SceneExploreButton({ label }: { label: string }) {
+  // Wrapped: .icon-btn sets its own display, which would override md:hidden on the button itself.
+  return (
+    <span className="contents md:hidden">
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event("scene:explore"))}
+      data-track="cta_click"
+      data-track-label="scene_explore"
+      title={label}
+      aria-label={label}
+      className="icon-btn"
+    >
+      <Cube aria-hidden="true" className="h-5 w-5" />
+    </button>
+    </span>
+  );
 }

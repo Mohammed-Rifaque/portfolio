@@ -12,7 +12,10 @@ import { RevealObserver } from "@/components/RevealObserver";
 import { BackToTop } from "@/components/BackToTop";
 import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, ResumeIcon } from "@/components/icons";
 import { AskAssistant } from "@/components/AskAssistant";
-import { HeroScene } from "@/components/HeroScene";
+import { HeroScene, SceneExploreButton } from "@/components/HeroScene";
+import { ResumeOpenLink } from "@/components/ResumeViewer";
+import { StackDepth } from "@/components/StackDepth";
+import { CodeBio } from "@/components/CodeBio";
 import { ProjectSlider } from "@/components/ProjectSlider";
 import { QuickPreview } from "@/components/QuickPreview";
 import { ClickTracker } from "@/components/ClickTracker";
@@ -138,7 +141,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             (initials → orbits → globe); with reduced motion it's a normal, static section. */}
         <section className="hero-track relative isolate md:isolation-auto">
           <div className="grid gap-12 pb-16 pt-14 sm:pb-24 sm:pt-20 md:min-h-[calc(100svh-4rem)] md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-center md:py-10">
-          <div className="pointer-events-none absolute inset-0 -z-10 opacity-40 md:relative md:inset-auto md:order-last md:z-auto md:h-[min(70vh,560px)] md:opacity-100">
+          <div className="hero-scene-wrap pointer-events-none absolute inset-0 -z-10 opacity-40 md:relative md:inset-auto md:order-last md:z-auto md:h-[min(70vh,560px)] md:opacity-100">
             <HeroScene labels={t.scene} />
           </div>
           <div className="min-w-0">
@@ -188,10 +191,11 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               </Button>
               {resumes[0]?.pdfUrl && (
                 <Button asChild variant="outline">
-                  <a href={resumes[0].pdfUrl} target="_blank" rel="noreferrer" data-track="resume_open" data-track-resume="hero">
+                  {/* Opens the same in-page viewer as the header button (phones get the PDF in a tab). */}
+                  <ResumeOpenLink href={resumes[0].pdfUrl} resume={resumes[0].title || t.resume}>
                     <ResumeIcon />
                     {t.resume}
-                  </a>
+                  </ResumeOpenLink>
                 </Button>
               )}
               {/* Contact: matching round icon buttons, names shown as tooltips and read by screen readers. */}
@@ -221,6 +225,22 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     <LinkedInIcon />
                   </a>
                 )}
+                {profile.github && (
+                  <a
+                    href={profile.github}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-track="contact_click"
+                    data-track-method="github_hero"
+                    title="GitHub"
+                    aria-label="GitHub"
+                    className="icon-btn"
+                  >
+                    <GitHubIcon />
+                  </a>
+                )}
+                {/* Phones: the particle scene is a faint backdrop, so it gets its own way in. */}
+                {t.scene && <SceneExploreButton label={t.scene.explore} />}
                 <ShareButton title={`${profile.name} — ${profile.title}`} label={t.share} copied={t.copied} iconOnly />
               </div>
             </div>
@@ -301,6 +321,26 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               <figcaption className="mt-2 text-xs text-muted">{profile.name}</figcaption>
             </figure>
           </div>
+          {(() => {
+            // Profile as code: everything here comes from the CMS.
+            const now = experiences.find((x) => !x.endDate && x.startDate);
+            // Headline skills first (in this order, if listed in the CMS), then the rest.
+            const all = [...new Set(skillGroups.flatMap((g) => g.skills))];
+            const lead = ["react", "next", "typescript", "redux", "vue", "tailwind"]
+              .map((k) => all.find((x) => x.toLowerCase().startsWith(k)))
+              .filter((x): x is string => Boolean(x));
+            const stack = [...new Set([...lead, ...all])].slice(0, 6);
+            const clients = [...new Set(projects.map((pr) => pr.client).filter(Boolean))].slice(0, 4);
+            const fields = [
+              { key: "role", value: profile.title },
+              { key: "location", value: profile.location },
+              ...(now ? [{ key: "now", value: `${now.role} @ ${now.company}` }] : []),
+              { key: "experienceYears", value: careerYears },
+              ...(stack.length ? [{ key: "stack", value: stack }] : []),
+              ...(clients.length ? [{ key: "builtFor", value: clients }] : []),
+            ];
+            return <CodeBio name="rifaque" file="rifaque.ts" comment="about me, in TypeScript" fields={fields} />;
+          })()}
           <CareerGlance
             title={t.glance.title}
             locale={LOCALE_INFO[locale].intl}
@@ -414,7 +454,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   className={`case stack-panel group relative grid gap-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_-12px_40px_-24px_rgb(0_0_0/0.45)] sm:p-7 ${featured ? "" : `md:grid-cols-[1.15fr_1fr] md:items-center md:gap-10 ${flip ? "md:[&>*:first-child]:order-last" : ""}`}`}
                 >
                   {p.images.length > 0 ? (
-                    <div className="relative overflow-hidden rounded-sm ring-1 ring-line">
+                    <div className="case-media relative overflow-hidden rounded-sm ring-1 ring-line">
                       <ProjectSlider
                         images={p.images}
                         title={p.title}
@@ -426,7 +466,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                       <QuickPreview images={p.images} title={p.title} label={t.preview_} labels={t.gal} />
                     </div>
                   ) : null}
-                  <div className={featured ? "grid gap-x-10 gap-y-4 md:grid-cols-[1fr_15rem]" : ""}>
+                  <div className={`case-copy ${featured ? "grid gap-x-10 gap-y-4 md:grid-cols-[1fr_15rem]" : ""}`}>
                     <div>
                       <p className="flex items-baseline gap-3 text-sm text-muted">
                         <span className="font-display tabular-nums text-accent">{String(i + 1).padStart(2, "0")}</span>
@@ -447,8 +487,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     <div className={featured ? "md:pt-8" : "mt-5"}>
                       {p.tags.length > 0 && (
                         <ul aria-label={t.stack} dir="ltr" className="flex flex-wrap gap-1.5 rtl:justify-end">
-                          {p.tags.map((tag) => (
-                            <li key={tag} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
+                          {p.tags.map((tag, k) => (
+                            <li key={tag} style={{ "--k": k } as React.CSSProperties} className="case-tag inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
                               <TechIcon name={tag} className="h-3 w-3" />
                               {tag}
                             </li>
@@ -464,6 +504,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 </article>
               );
             })}
+            <StackDepth />
             <div data-reveal className="relative flex flex-col gap-3 border-s-2 border-line bg-bg py-2 ps-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
               <p className="max-w-xl leading-relaxed text-muted">{t.moreWork}</p>
               <AskAssistant

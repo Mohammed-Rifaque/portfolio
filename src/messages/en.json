@@ -160,7 +160,7 @@
       },
       {
         "title": "Where I build",
-        "text": "Chennai → Trivandrum → Bengaluru. From South India I've shipped sites for Qatar Foundation, Qatar Museums and the National Archives of Qatar."
+        "text": "Chennai · Trivandrum · Qatar. From South India I've shipped sites for Qatar Foundation, Qatar Museums and the National Archives of Qatar."
       }
     ],
     "concepts": {
@@ -184,7 +184,18 @@
     "back": "Back to the tour",
     "bond": "Bonds are how ideas combine. In real components these two show up together all the time.",
     "flowTitle": "data flow",
-    "flowText": "Electrons are props and events moving between components. Each orbit is a render cycle around state."
+    "flowText": "Electrons are props and events moving between components. Each orbit is a render cycle around state.",
+    "places": [
+      "Chennai",
+      "Trivandrum",
+      "Qatar"
+    ],
+    "placeNotes": [
+      "Where I started, at Colan Infotech (2021–2023). Home base again today.",
+      "Trenser Technology Solutions (2024–2025), then Appstation (2025–now).",
+      "Clients I've built for: Qatar Foundation, Qatar Museums, the National Archives of Qatar and the Supreme Committee."
+    ],
+    "openMap": "Open in Google Maps"
   },
   "glance": {
     "title": "Career at a glance",

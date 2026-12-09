@@ -2,7 +2,7 @@
 import { requireUser } from "@/auth";
 import { requireDb } from "@/lib/db";
 import { isRole, ROLE_INFO, ROLES, type Role } from "@/lib/rbac";
-import { changeRole, removeUser } from "./actions";
+import { approveRequest, changeRole, declineRequest, removeUser } from "./actions";
 import { InviteForm } from "./InviteForm";
 import { ConfirmSubmit } from "@/components/admin/ConfirmSubmit";
 
@@ -16,6 +16,9 @@ export default async function UsersPage() {
   const rows = (await sql`SELECT email, name, image, role, invited_by, last_login FROM users ORDER BY
       CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, email`) as UserRow[];
   const owners = rows.filter((r) => r.role === "owner").length;
+  // Confirmed sign-ups waiting for a decision (unconfirmed ones expire on their own).
+  const pending = (await sql`SELECT email, name, verified_at FROM access_requests
+      WHERE verified_at IS NOT NULL ORDER BY verified_at DESC`) as { email: string; name: string; verified_at: string }[];
 
   return (
     <div className="space-y-6">
@@ -23,6 +26,44 @@ export default async function UsersPage() {
         <h1 className="font-display text-3xl font-semibold">Users &amp; roles</h1>
         <p className="mt-1 text-sm text-muted">Only people listed here can sign in. Changes apply on their next page load.</p>
       </div>
+
+      {pending.length > 0 && (
+        <section className="rounded-xl border border-accent/40 bg-surface p-4 sm:p-5">
+          <h2 className="font-semibold">Access requests ({pending.length})</h2>
+          <p className="mt-1 text-sm text-muted">These people signed up and confirmed their email. Approve to let them sign in with their password.</p>
+          <ul className="mt-4 divide-y divide-line">
+            {pending.map((p) => (
+              <li key={p.email} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{p.name}</p>
+                  <p className="truncate text-xs text-muted">
+                    {p.email} · {new Date(p.verified_at).toLocaleDateString("en-GB", { timeZone: "UTC" })}
+                  </p>
+                </div>
+                <form action={approveRequest} className="flex items-center gap-2">
+                  <input type="hidden" name="email" value={p.email} />
+                  <select name="role" defaultValue="viewer" aria-label={`Role for ${p.email}`} className="min-h-11 rounded-lg border border-line bg-bg px-2 sm:min-h-8">
+                    {ROLES.filter((r) => r !== "owner").map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_INFO[r].label}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" className="min-h-11 rounded-full bg-accent px-4 text-xs font-medium text-bg hover:opacity-90 sm:min-h-8">
+                    Approve
+                  </button>
+                </form>
+                <form action={declineRequest}>
+                  <input type="hidden" name="email" value={p.email} />
+                  <ConfirmSubmit message={`Decline the request from ${p.email}?`} className="min-h-11 rounded-full px-3 text-xs text-muted hover:text-accent sm:min-h-8">
+                    Decline
+                  </ConfirmSubmit>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="rounded-xl border border-line bg-surface p-4 sm:p-5">
         <h2 className="mb-4 font-semibold">Give someone access</h2>

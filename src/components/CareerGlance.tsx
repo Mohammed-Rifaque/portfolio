@@ -38,22 +38,43 @@ function useInView<T extends Element>() {
   return [ref, seen] as const;
 }
 
-function CountUp({ value, run, locale }: { value: number; run: boolean; locale: string }) {
+/**
+ * One stat: after `delay`, the number rises in and counts up while an accent line fills beneath it;
+ * the suffix ("+") pops when the count lands. Reduced motion shows the final value at once.
+ */
+function StatCell({ stat, run, delay, locale }: { stat: GlanceStat; run: boolean; delay: number; locale: string }) {
   const [n, setN] = useState(0);
+  const [p, setP] = useState(0);
   useEffect(() => {
     if (!run) return;
-    const dur = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1400;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dur = reduce ? 0 : 1600;
     let raf = 0;
-    const t0 = performance.now();
+    const t0 = performance.now() + (reduce ? 0 : delay);
     const tick = (now: number) => {
-      const p = dur ? Math.min(1, (now - t0) / dur) : 1;
-      setN(Math.round(easeCubicOut(p) * value));
-      if (p < 1) raf = requestAnimationFrame(tick);
+      const q = dur ? Math.min(1, Math.max(0, (now - t0) / dur)) : 1;
+      const e = easeCubicOut(q);
+      setN(Math.round(e * stat.value));
+      setP(e);
+      if (q < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [run, value]);
-  return <>{new Intl.NumberFormat(locale).format(n)}</>;
+  }, [run, delay, stat.value]);
+  const done = p >= 1;
+  return (
+    <div className="stat-cell relative overflow-hidden bg-surface p-5 sm:p-6" style={{ "--p": p } as React.CSSProperties}>
+      <dt className="text-sm text-muted">{stat.label}</dt>
+      <dd
+        className={`font-display mt-2 text-4xl font-medium tabular-nums tracking-tight text-text sm:text-5xl ${run ? "stat-rise" : "stat-wait"}`}
+        style={{ animationDelay: `${delay}ms` }}
+      >
+        {new Intl.NumberFormat(locale).format(n)}
+        {stat.suffix && <span className={`inline-block text-accent ${done ? "stat-pop" : ""}`}>{stat.suffix}</span>}
+      </dd>
+      <span aria-hidden="true" className="stat-bar" />
+    </div>
+  );
 }
 
 export function CareerGlance({
@@ -99,14 +120,8 @@ export function CareerGlance({
   return (
     <div ref={box} className="mt-12">
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="bg-surface p-5 sm:p-6">
-            <dt className="text-sm text-muted">{s.label}</dt>
-            <dd className="font-display mt-2 text-4xl font-medium tabular-nums tracking-tight text-text sm:text-5xl">
-              <CountUp value={s.value} run={seen} locale={locale} />
-              {s.suffix && <span className="text-accent">{s.suffix}</span>}
-            </dd>
-          </div>
+        {stats.map((s, i) => (
+          <StatCell key={s.label} stat={s} run={seen} delay={i * 180} locale={locale} />
         ))}
       </dl>
 

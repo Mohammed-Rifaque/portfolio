@@ -28,8 +28,21 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
     else dialog.current?.showModal();
   }, [resumes]);
 
+  // Other "Resume" buttons on the page (see ResumeOpenLink) open this same viewer.
+  useEffect(() => {
+    const onOpen = () => dialog.current?.showModal();
+    window.addEventListener("resume:open", onOpen);
+    return () => window.removeEventListener("resume:open", onOpen);
+  }, []);
+
   if (!current) return null;
   const name = (r: Resume) => r.title || labels.resume;
+
+  // The server counts the download itself; this only tells Google Tag Manager about it.
+  const pushDl = (format: string) => {
+    const w = window as unknown as { dataLayer?: unknown[] };
+    (w.dataLayer = w.dataLayer || []).push({ event: "resume_download", resume: name(current), format });
+  };
 
   function open(e: React.MouseEvent) {
     track("resume_open", { resume: name(current) });
@@ -86,12 +99,10 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
               <p className="font-display font-semibold">{current.title || labels.title}</p>
             )}
             <div className="flex items-center gap-2">
+              {/* Through /api/resume: really downloads, and is counted on the server. */}
               <a
-                href={current.pdfUrl}
-                target="_blank"
-                rel="noreferrer"
-                download
-                onClick={() => track("resume_download", { resume: name(current), format: "pdf" })}
+                href={`/api/resume?i=${active}&format=pdf&from=viewer`}
+                onClick={() => pushDl("pdf")}
                 className={`${btn} bg-accent text-bg hover:opacity-90`}
               >
                 <DownloadIcon />
@@ -99,9 +110,8 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
               </a>
               {current.docxUrl && (
                 <a
-                  href={current.docxUrl}
-                  download
-                  onClick={() => track("resume_download", { resume: name(current), format: "docx" })}
+                  href={`/api/resume?i=${active}&format=docx&from=viewer`}
+                  onClick={() => pushDl("docx")}
                   className={`${btn} border border-line hover:border-accent hover:text-accent`}
                 >
                   <DownloadIcon />
@@ -136,5 +146,30 @@ export function ResumeViewer({ resumes, labels }: { resumes: Resume[]; labels: L
         </div>
       </dialog>
     </>
+  );
+}
+
+const isPhone = () => window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+
+/**
+ * A "Resume" link anywhere on the page that behaves like the header button: counts the open,
+ * then shows the in-page viewer (with its download buttons) on desktop, or the PDF in a tab on phones.
+ */
+export function ResumeOpenLink({ href, resume, className, children }: { href: string; resume: string; className?: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={className}
+      onClick={(e) => {
+        track("resume_open", { resume, from: "hero" });
+        if (isPhone()) return; // follow the link normally
+        e.preventDefault();
+        window.dispatchEvent(new Event("resume:open"));
+      }}
+    >
+      {children}
+    </a>
   );
 }

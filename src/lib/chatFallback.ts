@@ -78,6 +78,7 @@ type Words = {
   usedIn: (skill: string) => string;
   thanks: string;
   unknown: (email: string) => string;
+  unclear: string;
 };
 
 const W: Record<Locale, Words> = {
@@ -98,6 +99,7 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `Yes, ${s} is part of my toolkit. Where I've used it:`,
     thanks: "You're welcome! Anything else you'd like to know?",
     unknown: (e) => `I can tell you about my experience, skills, projects and resume, or how to reach me. For anything else, email me at ${e}.`,
+    unclear: "Not sure what you mean. Try asking:\n- What projects have you built?\n- What's your tech stack?\n- How much experience do you have?\n- How can I contact you?",
   },
   ar: {
     greet: "مرحبًا! اسألني عن خبراتي أو مهاراتي أو مشاريعي أو سيرتي الذاتية أو طريقة التواصل معي.",
@@ -116,6 +118,7 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `نعم، ${s} من الأدوات التي أعمل بها. استخدمتها في:`,
     thanks: "على الرحب والسعة! هل تودّ معرفة شيء آخر؟",
     unknown: (e) => `يمكنني إخبارك عن خبراتي ومهاراتي ومشاريعي وسيرتي الذاتية وطريقة التواصل معي. لأي شيء آخر راسلني على ${e}.`,
+    unclear: "لم أفهم قصدك تمامًا. جرّب أن تسأل:\n- ما المشاريع التي بنيتها؟\n- ما التقنيات التي تستخدمها؟\n- كم سنة خبرتك؟\n- كيف أتواصل معك؟",
   },
   hi: {
     greet: "नमस्ते! मेरे अनुभव, कौशल, प्रोजेक्ट्स, रिज्यूमे या संपर्क के बारे में पूछें।",
@@ -134,6 +137,7 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `हाँ, ${s} मेरे टूलकिट का हिस्सा है। मैंने इसका उपयोग यहाँ किया है:`,
     thanks: "आपका स्वागत है! और कुछ जानना चाहेंगे?",
     unknown: (e) => `मैं अपने अनुभव, कौशल, प्रोजेक्ट्स, रिज्यूमे और संपर्क के बारे में बता सकता हूँ। बाकी किसी बात के लिए मुझे ${e} पर ईमेल करें।`,
+    unclear: "मैं ठीक से समझ नहीं पाया। ऐसे पूछकर देखें:\n- आपने कौन से प्रोजेक्ट बनाए हैं?\n- आपका टेक स्टैक क्या है?\n- आपके पास कितना अनुभव है?\n- आपसे संपर्क कैसे करूँ?",
   },
   ur: {
     greet: "السلام علیکم! میرے تجربے، مہارتوں، پروجیکٹس، ریزیوم یا رابطے کے بارے میں پوچھیں۔",
@@ -152,6 +156,7 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `جی ہاں، ${s} میرے کام کا حصہ ہے۔ میں نے اسے یہاں استعمال کیا:`,
     thanks: "خوش آمدید! کچھ اور جاننا چاہیں گے؟",
     unknown: (e) => `میں اپنے تجربے، مہارتوں، پروجیکٹس، ریزیوم اور رابطے کے بارے میں بتا سکتا ہوں۔ کسی اور بات کے لیے ${e} پر ای میل کریں۔`,
+    unclear: "میں ٹھیک سے سمجھ نہیں سکا۔ یوں پوچھ کر دیکھیں:\n- آپ نے کون سے پروجیکٹس بنائے ہیں؟\n- آپ کا ٹیک اسٹیک کیا ہے؟\n- آپ کا کتنا تجربہ ہے؟\n- آپ سے رابطہ کیسے کروں؟",
   },
   ta: {
     greet: "வணக்கம்! என் அனுபவம், திறன்கள், ப்ராஜெக்ட்கள், ரெஸ்யூம் அல்லது தொடர்பு பற்றி கேளுங்கள்.",
@@ -170,6 +175,7 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `ஆம், ${s} என் கருவிகளில் ஒன்று. இதைப் பயன்படுத்திய இடங்கள்:`,
     thanks: "நன்றி! வேறு ஏதாவது தெரிந்துகொள்ள வேண்டுமா?",
     unknown: (e) => `என் அனுபவம், திறன்கள், ப்ராஜெக்ட்கள், ரெஸ்யூம், தொடர்பு பற்றி சொல்ல முடியும். மற்றவற்றுக்கு ${e} என்ற முகவரிக்கு மின்னஞ்சல் அனுப்புங்கள்.`,
+    unclear: "நீங்கள் என்ன கேட்கிறீர்கள் என்று புரியவில்லை. இப்படிக் கேட்டுப் பாருங்கள்:\n- நீங்கள் என்ன ப்ராஜெக்ட்கள் செய்திருக்கிறீர்கள்?\n- உங்கள் டெக் ஸ்டாக் என்ன?\n- உங்களுக்கு எவ்வளவு அனுபவம் உள்ளது?\n- உங்களை எப்படித் தொடர்பு கொள்வது?",
   },
   ml: {
     greet: "നമസ്കാരം! എന്റെ അനുഭവം, കഴിവുകൾ, പ്രോജക്റ്റുകൾ, റെസ്യൂമെ, ബന്ധപ്പെടാനുള്ള വഴി എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ.",
@@ -188,6 +194,7 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `അതെ, ${s} ഞാൻ ഉപയോഗിക്കുന്ന ഒന്നാണ്. ഉപയോഗിച്ച ഇടങ്ങൾ:`,
     thanks: "സന്തോഷം! മറ്റെന്തെങ്കിലും അറിയണോ?",
     unknown: (e) => `എന്റെ അനുഭവം, കഴിവുകൾ, പ്രോജക്റ്റുകൾ, റെസ്യൂമെ, ബന്ധപ്പെടാനുള്ള വഴി എന്നിവയെക്കുറിച്ച് പറയാം. മറ്റു കാര്യങ്ങൾക്ക് ${e} എന്ന വിലാസത്തിൽ ഇമെയിൽ ചെയ്യൂ.`,
+    unclear: "ചോദിച്ചത് വ്യക്തമായില്ല. ഇങ്ങനെ ചോദിച്ചു നോക്കൂ:\n- ഏതൊക്കെ പ്രോജക്റ്റുകൾ ചെയ്തിട്ടുണ്ട്?\n- നിങ്ങളുടെ ടെക് സ്റ്റാക്ക് എന്താണ്?\n- എത്ര വർഷത്തെ അനുഭവമുണ്ട്?\n- നിങ്ങളെ എങ്ങനെ ബന്ധപ്പെടാം?",
   },
   kn: {
     greet: "ನಮಸ್ಕಾರ! ನನ್ನ ಅನುಭವ, ಕೌಶಲಗಳು, ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು, ರೆಸ್ಯೂಮೆ ಅಥವಾ ಸಂಪರ್ಕದ ಬಗ್ಗೆ ಕೇಳಿ.",
@@ -206,10 +213,17 @@ const W: Record<Locale, Words> = {
     usedIn: (s) => `ಹೌದು, ${s} ನನ್ನ ಕೆಲಸದ ಭಾಗ. ಬಳಸಿದ ಸ್ಥಳಗಳು:`,
     thanks: "ಸ್ವಾಗತ! ಇನ್ನೇನಾದರೂ ತಿಳಿಯಬೇಕೇ?",
     unknown: (e) => `ನನ್ನ ಅನುಭವ, ಕೌಶಲಗಳು, ಪ್ರಾಜೆಕ್ಟ್‌ಗಳು, ರೆಸ್ಯೂಮೆ ಮತ್ತು ಸಂಪರ್ಕದ ಬಗ್ಗೆ ಹೇಳಬಲ್ಲೆ. ಬೇರೆ ವಿಷಯಗಳಿಗೆ ${e} ಗೆ ಇಮೇಲ್ ಮಾಡಿ.`,
+    unclear: "ನೀವು ಏನು ಕೇಳುತ್ತಿದ್ದೀರಿ ಎಂದು ಸ್ಪಷ್ಟವಾಗಲಿಲ್ಲ. ಹೀಗೆ ಕೇಳಿ ನೋಡಿ:\n- ನೀವು ಯಾವ ಪ್ರಾಜೆಕ್ಟ್‌ಗಳನ್ನು ಮಾಡಿದ್ದೀರಿ?\n- ನಿಮ್ಮ ಟೆಕ್ ಸ್ಟ್ಯಾಕ್ ಯಾವುದು?\n- ನಿಮಗೆ ಎಷ್ಟು ಅನುಭವವಿದೆ?\n- ನಿಮ್ಮನ್ನು ಹೇಗೆ ಸಂಪರ್ಕಿಸುವುದು?",
   },
 };
 
 const firstSentences = (s: string, n = 2) => s.trim().split(/(?<=[.!?।۔])\s+/).slice(0, n).join(" ");
+
+/** Too short or not a real question (e.g. "?", "tell", "2+2", "asdf"). */
+function unclear(q: string) {
+  const words = q.match(/[\p{L}]{2,}/gu) ?? [];
+  return words.length < 2 || !/[\p{L}]/u.test(q) || /^[\d\s+\-*/=().?x]+$/.test(q.trim());
+}
 
 /** Builds a reply to the visitor's last message from published content only. */
 export function localAnswer(question: string, c: PortfolioContent, locale: Locale): string {
@@ -295,6 +309,7 @@ export function localAnswer(question: string, c: PortfolioContent, locale: Local
     case "greet":
       return w.greet;
     default:
-      return w.unknown(p.email);
+      // A word or two, a sum, a stray character: show what can be asked instead of a refusal.
+      return unclear(q) ? w.unclear : w.unknown(p.email);
   }
 }

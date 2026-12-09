@@ -13,6 +13,13 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     email TEXT PRIMARY KEY, name TEXT, image TEXT,
     role TEXT NOT NULL CHECK (role IN ('owner','admin','viewer')),
     invited_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_login TIMESTAMPTZ)`;
+  // Optional email + password sign-in (salted scrypt hash, set by the user from Account).
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT`;
+  // Sign-up requests: the email is confirmed by a link, then the owner approves or declines.
+  await sql`CREATE TABLE IF NOT EXISTS access_requests (
+    email TEXT PRIMARY KEY, name TEXT NOT NULL, password_hash TEXT NOT NULL,
+    token_hash TEXT, token_expires TIMESTAMPTZ, verified_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   await sql`CREATE TABLE IF NOT EXISTS events (
     id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ NOT NULL DEFAULT now(), type TEXT NOT NULL,
     path TEXT, locale TEXT, referrer TEXT, country TEXT, device TEXT, browser TEXT,

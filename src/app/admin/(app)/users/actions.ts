@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/auth";
 import { audit, requireDb } from "@/lib/db";
+import { sendPlainMail } from "@/lib/mail";
 import { isRole } from "@/lib/rbac";
+import { SITE_URL } from "@/lib/site";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -55,5 +57,34 @@ export async function removeUser(form: FormData) {
   if (current.role === "owner" && (await ownerCount()) <= 1) return;
   await sql`DELETE FROM users WHERE email = ${email}`;
   await audit(me.email, "user.remove", email, { role: current.role });
+  revalidatePath("/admin/users");
+}
+
+/** Approves a confirmed sign-up: the person gets the chosen role and can sign in with their password. */
+export async function approveRequest(form: FormData) {
+  const me = await requireUser("users:manage");
+  const email = String(form.get("email") || "").toLowerCase();
+  const role = String(form.get("role") || "");
+  if (!isRole(role) || role === "owner") return; // owners are made from the list, on purpose
+  const sql = await requireDb();
+  const [req] = await sql`DELETE FROM access_requests WHERE email = ${email} AND verified_at IS NOT NULL RETURNING name, password_hash`;
+  if (!req) return;
+  await sql`INSERT INTO users (email, name, role, invited_by, password_hash)
+            VALUES (${email}, ${req.name}, ${role}, ${me.email}, ${req.password_hash})
+            ON CONFLICT (email) DO NOTHING`;
+  await audit(me.email, "signup.approve", email, { role });
+  await sendPlainMail(email, "Your dashboard access is approved", [`Hi ${req.name},`, `You can now sign in with your email and password as ${role}.`], {
+    href: `${SITE_URL}/admin/login`,
+    label: "Sign in",
+  }).catch(() => {});
+  revalidatePath("/admin/users");
+}
+
+export async function declineRequest(form: FormData) {
+  const me = await requireUser("users:manage");
+  const email = String(form.get("email") || "").toLowerCase();
+  const sql = await requireDb();
+  const rows = await sql`DELETE FROM access_requests WHERE email = ${email} RETURNING email`;
+  if (rows.length) await audit(me.email, "signup.decline", email);
   revalidatePath("/admin/users");
 }
