@@ -24,7 +24,7 @@ import { landDots } from "@/components/landMask";
 const VERT = `
 attribute vec3 aA; attribute vec3 aB; attribute vec3 aC; attribute vec3 aD;
 attribute vec2 aMeta; attribute float aLetter; attribute vec3 aX;
-uniform float uMorph, uTime, uScale, uDpr, uAspect, uSpread;
+uniform float uMorph, uTime, uScale, uDpr, uAspect, uSpread, uZoom;
 uniform vec2 uPointer, uTilt;
 varying float vAlpha; varying float vPin; varying float vLetter; varying float vElec; varying float vHet;
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
@@ -85,7 +85,11 @@ void main(){
   vLetter = aLetter * word;
   vElec = head;
   vHet = step(1.5, aX.z) * mol;
-  gl_PointSize = uDpr * (mix(1.9 + r * 1.3 + globe * (step(0.9, pin) * 2.4 + step(0.1, pin) * (1.0 - step(0.9, pin)) * 0.4), 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
+  // Zooming spreads the globe's dots apart, so they grow with it: the India/Qatar border most, so it
+  // stays a continuous line; the land a little, so the map still reads as dots.
+  float edgeDot = step(0.1, pin) * (1.0 - step(0.9, pin));
+  float zoomGrow = mix(1.0, pow(uZoom, mix(0.5, 0.9, edgeDot)), globe);
+  gl_PointSize = uDpr * zoomGrow * (mix(1.9 + r * 1.3 + globe * (step(0.9, pin) * 2.4 + edgeDot * 0.4), 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
 }`;
 
 const FRAG = `
@@ -494,7 +498,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     const u = (name: string) => gl.getUniformLocation(prog, name);
     const U = {
       morph: u("uMorph"), time: u("uTime"), scale: u("uScale"), dpr: u("uDpr"), aspect: u("uAspect"),
-      pointer: u("uPointer"), tilt: u("uTilt"), color: u("uColor"), pin: u("uPinColor"), ink: u("uInk"), spread: u("uSpread"),
+      pointer: u("uPointer"), tilt: u("uTilt"), color: u("uColor"), pin: u("uPinColor"), ink: u("uInk"), spread: u("uSpread"), zoom: u("uZoom"),
     };
 
     const setColors = () => {
@@ -601,6 +605,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       if (!focused) zoom.current = 1;
       scale += ((focused ? 2.9 * zoom.current : 2.6) - scale) * 0.08;
       gl.uniform1f(U.scale, scale);
+      gl.uniform1f(U.zoom, Math.max(1, scale / 2.9));
       pointer.x += (pointer.tx - pointer.x) * 0.15;
       pointer.y += (pointer.ty - pointer.y) * 0.15;
       tilt.x += (tilt.tx - tilt.x) * 0.05;
