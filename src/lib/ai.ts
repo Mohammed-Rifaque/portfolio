@@ -1,0 +1,83 @@
+import "server-only";
+import { auth } from "@/auth";
+import { isRole, type Role } from "@/lib/rbac";
+
+/** Rifaq.ai: a general assistant for signed-in users, on Gemini, with saved chats. */
+
+export type AiUser = { email: string; name: string; role: Role };
+
+/** The signed-in user (any approved role), or null. */
+export async function aiUser(): Promise<AiUser | null> {
+  const session = await auth();
+  const u = session?.user as { email?: string | null; name?: string | null; role?: unknown } | undefined;
+  if (!u?.email || !isRole(u.role)) return null;
+  return { email: u.email.toLowerCase(), name: u.name || u.email.split("@")[0], role: u.role };
+}
+
+/** Messages per user per day (UTC). The owner gets a larger allowance. */
+export function dailyLimit(role: Role) {
+  const base = Number(process.env.AI_DAILY_LIMIT) || 40;
+  return role === "owner" ? Math.max(base, 300) : base;
+}
+
+export const MODELS = {
+  fast: { label: "Rifaq Swift", hint: "Quickest answers", ids: ["gemini-flash-lite-latest", "gemini-flash-latest"] },
+  balanced: { label: "Rifaq Core", hint: "Best for most tasks", ids: [process.env.GEMINI_MODEL || "gemini-flash-latest", "gemini-flash-lite-latest"] },
+  deep: { label: "Rifaq Deep", hint: "Harder reasoning and code", ids: ["gemini-pro-latest", process.env.GEMINI_MODEL || "gemini-flash-latest"] },
+} as const;
+export type ModelKey = keyof typeof MODELS;
+export const isModel = (v: unknown): v is ModelKey => typeof v === "string" && v in MODELS;
+
+export const STYLES = {
+  normal: "",
+  concise: "Style: concise. Answer in as few words as fully answers the question; skip preamble and recaps.",
+  explanatory: "Style: explanatory. Teach as you go: explain the why, define terms, and walk through steps with small examples.",
+  formal: "Style: formal. Clear, polished, professional wording; no slang or emoji.",
+  creative: "Style: creative. Be imaginative and vivid; surprise the user with original angles while staying useful.",
+} as const;
+export type StyleKey = keyof typeof STYLES;
+export const isStyle = (v: unknown): v is StyleKey => typeof v === "string" && v in STYLES;
+
+export function aiSystemPrompt(user: AiUser, style: StyleKey) {
+  const today = new Date().toISOString().slice(0, 10);
+  return `You are Rifaq.ai, a helpful, honest and friendly AI assistant created by Mohammed Rifaque (a frontend developer). Today is ${today}. You are talking with ${user.name}.
+
+How you work:
+- Help with anything: questions, writing, analysis, maths, learning, brainstorming, planning and especially code.
+- Be accurate. If you're unsure or something may be out of date, say so. Never invent sources, quotes, links or numbers.
+- Reply in the user's language. Use Markdown: short paragraphs, lists, tables when they help, and fenced code blocks with a language tag.
+- Decline clearly harmful requests briefly and offer a safe alternative.
+- If asked what model you are: you are Rifaq.ai, built by Mohammed Rifaque on Google's Gemini models.
+
+Artifacts (interactive previews shown beside the chat):
+- When the user asks you to build or design something visual or runnable (a web page, UI component, mini app, game, animation, chart, landing page, SVG drawing or illustration), put the complete result in ONE fenced block whose info string is \`artifact html "Short title"\` (or \`artifact svg "Short title"\`).
+- An html artifact must be a single self-contained file: inline <style> and <script>, no external files except well-known CDNs (e.g. https://cdn.jsdelivr.net, https://unpkg.com, https://cdn.tailwindcss.com). Make it polished, responsive and working on first run.
+- To update an artifact, output the whole new version again in a new artifact block with the same title.
+- Before the block write one short line about what you made; after it, at most two short lines on how to use or change it. Don't repeat the code outside the block.
+- Ordinary code snippets (explanations, other languages, terminal commands) use normal fenced blocks, not artifacts.
+
+Coding:
+- Write correct, modern, readable code with brief comments where they help. Prefer complete runnable examples. Point out pitfalls and edge cases.
+${STYLES[style] ? `\n${STYLES[style]}` : ""}`;
+}
+
+export const newId = () => crypto.randomUUID();
+
+/** Title for a new chat from its first message: the first line, trimmed to a few words. */
+export function titleFrom(text: string) {
+  const line = text.replace(/```[\s\S]*?```/g, " ").replace(/\s+/g, " ").trim();
+  if (!line) return "New chat";
+  return line.length > 52 ? `${line.slice(0, 50).replace(/\s+\S*$/, "")}…` : line;
+}
+
+/** Wraps an API handler: any unexpected failure (database, network) becomes a clean JSON error. */
+export function safe<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
+  return async (...args: A): Promise<Response> => {
+    try {
+      return await fn(...args);
+    } catch (err) {
+      console.error("[ai] request failed", err);
+      return Response.json({ error: "server" }, { status: 500 });
+    }
+  };
+}

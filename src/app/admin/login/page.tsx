@@ -17,16 +17,17 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
+  const { error, next: nextParam } = await searchParams;
+  // Where to go after signing in: a same-site path only (e.g. /ai), never another site.
+  const next = nextParam && /^\/(?!\/)[\w\-/?=&.%]*$/.test(nextParam) ? nextParam : "/admin";
   const session = await auth();
-  if ((session?.user as { role?: string } | undefined)?.role)
-    redirect("/admin");
-  const { error } = await searchParams;
+  if ((session?.user as { role?: string } | undefined)?.role) redirect(next);
 
   return (
     <AuthShell
-      title="Portfolio dashboard"
+      title={next === "/ai" ? "Sign in to Rifaq.ai" : "Portfolio dashboard"}
       lead="Sign in with an approved Google account, or your email and password."
     >
       {error && (
@@ -40,7 +41,7 @@ export default async function LoginPage({
       <form
         action={async () => {
           "use server";
-          await signIn("google", { redirectTo: "/admin" });
+          await signIn("google", { redirectTo: next });
         }}
       >
         <button
@@ -80,12 +81,12 @@ export default async function LoginPage({
             await signIn("password", {
               email: String(form.get("email") || ""),
               password: String(form.get("password") || ""),
-              redirectTo: "/admin",
+              redirectTo: next,
             });
           } catch (err) {
             // A wrong password comes back as an AuthError; the success redirect must pass through.
             if (err instanceof AuthError)
-              redirect("/admin/login?error=CredentialsSignin");
+              redirect(`/admin/login?error=CredentialsSignin${next !== "/admin" ? `&next=${encodeURIComponent(next)}` : ""}`);
             throw err;
           }
         }}

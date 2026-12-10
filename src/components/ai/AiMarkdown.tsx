@@ -1,0 +1,129 @@
+"use client";
+
+import { memo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+
+export type Artifact = { key: string; title: string; type: "html" | "svg" | "js"; code: string; done: boolean };
+
+/**
+ * Pulls ```artifact html "Title"``` blocks out of a reply (also while one is still streaming) and
+ * leaves a small placeholder block the renderer turns into a card.
+ */
+export function splitArtifacts(md: string, msgKey: string): { md: string; artifacts: Artifact[] } {
+  const artifacts: Artifact[] = [];
+  const re = /```artifact[ \t]+(html|svg)[ \t]*(?:"([^"\n]*)")?[^\n]*\n([\s\S]*?)(\n```[ \t]*(?=\n|$)|$)/g;
+  const out = md.replace(re, (_m, type: "html" | "svg", title: string | undefined, code: string, close: string) => {
+    const i = artifacts.length;
+    artifacts.push({ key: `${msgKey}:${i}`, type, title: (title || (type === "svg" ? "Drawing" : "Web page")).trim(), code, done: Boolean(close) });
+    return `\n\`\`\`artifact-ref\n${i}\n\`\`\`\n`;
+  });
+  return { md: out, artifacts };
+}
+
+const RUNNABLE: Record<string, Artifact["type"]> = { html: "html", htm: "html", svg: "svg", xml: "svg", js: "js", javascript: "js", jsx: "js" };
+
+function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="ai-chip"
+      onClick={() => {
+        navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1400);
+        });
+      }}
+    >
+      {done ? "Copied" : label}
+    </button>
+  );
+}
+
+function CodeBlock({ lang, text, onRun }: { lang: string; text: string; onRun?: (a: Artifact) => void }) {
+  const run = RUNNABLE[lang.toLowerCase()];
+  return (
+    <div className="ai-code">
+      <div className="ai-code-bar">
+        <span>{lang || "code"}</span>
+        <span className="flex gap-1">
+          {run && onRun && (
+            <button type="button" className="ai-chip ai-chip-accent" onClick={() => onRun({ key: `run:${text.length}:${text.slice(0, 40)}`, title: `Playground (${lang})`, type: run, code: text, done: true })}>
+              ▶ Run
+            </button>
+          )}
+          <CopyButton text={text} />
+        </span>
+      </div>
+      <pre dir="ltr">
+        <code>{text}</code>
+      </pre>
+    </div>
+  );
+}
+
+function ArtifactCard({ a, onOpen, active }: { a: Artifact; onOpen: (a: Artifact) => void; active: boolean }) {
+  const lines = a.code.split("\n").length;
+  return (
+    <button type="button" onClick={() => onOpen(a)} className={`ai-artifact-card ${active ? "is-active" : ""}`}>
+      <span className="ai-artifact-icon" aria-hidden="true">
+        {a.type === "svg" ? "◈" : "</>"}
+      </span>
+      <span className="min-w-0 flex-1 text-start">
+        <span className="block truncate font-medium text-text">{a.title}</span>
+        <span className="block text-xs text-muted">
+          {a.done ? `${a.type.toUpperCase()} · ${lines} lines · Click to open` : `Building… ${lines} lines`}
+        </span>
+      </span>
+      {!a.done && <span className="ai-dot-pulse" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** Safe Markdown: no raw HTML, links open in a new tab, code blocks get Copy (and Run for web code). */
+export const AiMarkdown = memo(function AiMarkdown({
+  text,
+  msgKey,
+  onOpenArtifact,
+  activeKey,
+}: {
+  text: string;
+  msgKey: string;
+  onOpenArtifact: (a: Artifact) => void;
+  activeKey?: string;
+}) {
+  const { md, artifacts } = splitArtifacts(text, msgKey);
+  return (
+    <div className="ai-md">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          pre: ({ children }) => <>{children}</>,
+          code: ({ className, children }) => {
+            const raw = String(children ?? "");
+            const lang = /language-([\w+#-]+)/.exec(className || "")?.[1] ?? "";
+            if (!lang && !raw.includes("\n")) return <code className="ai-inline">{children}</code>;
+            if (lang === "artifact-ref") {
+              const a = artifacts[Number(raw.trim())];
+              return a ? <ArtifactCard a={a} onOpen={onOpenArtifact} active={activeKey === a.key} /> : null;
+            }
+            return <CodeBlock lang={lang} text={raw.replace(/\n$/, "")} onRun={onOpenArtifact} />;
+          },
+          a: ({ href, children }) => (
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {children}
+            </a>
+          ),
+          table: ({ children }) => (
+            <div className="ai-table">
+              <table>{children}</table>
+            </div>
+          ),
+        }}
+      >
+        {md}
+      </ReactMarkdown>
+    </div>
+  );
+});

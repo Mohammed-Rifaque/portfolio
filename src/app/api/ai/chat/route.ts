@@ -1,0 +1,290 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
+import { findModel } from "@/lib/aiModels";
+import { db } from "@/lib/db";
+import { callGemini, sameOrigin } from "@/lib/gemini";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const END = "\u001E"; // trailer marker, as in the portfolio chat
+const MAX_TEXT = 20_000;
+const MAX_FILES = 5;
+const MAX_INLINE_BYTES = 4_000_000; // base64 total for images/PDFs in one message (Vercel caps bodies at ~4.5 MB)
+const MAX_FILE_TEXT = 150_000;
+const HISTORY = 40;
+const INLINE_TYPES = /^(image\/(png|jpe?g|webp|gif|heic|heif)|application\/pdf)$/;
+
+type Attachment = { name: string; type: string; size: number; text?: string; data?: string };
+type Stored = { name: string; type: string; size: number; text?: string };
+
+function parseAttachments(v: unknown): Attachment[] | null {
+  if (v == null) return [];
+  if (!Array.isArray(v) || v.length > MAX_FILES) return null;
+  let inline = 0;
+  const out: Attachment[] = [];
+  for (const a of v as Record<string, unknown>[]) {
+    const name = String(a?.name ?? "file").slice(0, 120);
+    const type = String(a?.type ?? "").slice(0, 80);
+    const size = Number(a?.size) || 0;
+    if (typeof a?.text === "string") out.push({ name, type: type || "text/plain", size, text: a.text.slice(0, MAX_FILE_TEXT) });
+    else if (typeof a?.data === "string" && INLINE_TYPES.test(type)) {
+      inline += a.data.length;
+      if (inline > MAX_INLINE_BYTES || !/^[A-Za-z0-9+/=]+$/.test(a.data)) return null;
+      out.push({ name, type, size, data: a.data });
+    } else return null;
+  }
+  return out;
+}
+
+/** What the model sees for a stored message: its text plus any text files, and notes for images. */
+function partsFor(content: string, files: Stored[]) {
+  const extra = files
+    .map((f) =>
+      f.text != null
+        ? `\n\n[Attached file: ${f.name}]\n\`\`\`\n${f.text}\n\`\`\``
+        : `\n\n[Attached earlier: ${f.name} (${f.type}), no longer visible]`,
+    )
+    .join("");
+  return [{ text: (content || "(no text)") + extra }];
+}
+
+export const POST = safe(async function POST(req: NextRequest) {
+  if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const user = await aiUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  const sql = await db();
+  if (!sql) return NextResponse.json({ error: "no_database" }, { status: 503 });
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  const regenerate = body.regenerate === true;
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  const files = parseAttachments(body.attachments);
+  if (!files) return NextResponse.json({ error: "bad_files" }, { status: 400 });
+  if (!regenerate && !text && !files.length) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  if (text.length > MAX_TEXT) return NextResponse.json({ error: "too_long" }, { status: 400 });
+  // Only models from the live list (presets, Gemini, and Groq/OpenRouter when their keys exist).
+  const model = (await findModel(body.model)) ?? (await findModel("rifaq:balanced"))!;
+  const style = isStyle(body.style) ? body.style : "normal";
+  const web = body.web === true && model.web;
+  const provider = model.provider;
+  const providerKey = provider === "groq" ? process.env.GROQ_API_KEY : provider === "openrouter" ? process.env.OPENROUTER_API_KEY : key;
+  if (!providerKey) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+
+  // Daily allowance.
+  const limit = dailyLimit(user.role);
+  const used = await sql`SELECT count FROM ai_usage WHERE owner = ${user.email} AND day = (now() AT TIME ZONE 'utc')::date`;
+  if (Number(used[0]?.count ?? 0) >= limit) return NextResponse.json({ error: "limit", limit }, { status: 429 });
+
+  // The chat: an existing one of this user's, or a new one titled from the first message.
+  let chatId = typeof body.chatId === "string" ? body.chatId : "";
+  let created = false;
+  if (chatId) {
+    const own = await sql`SELECT id FROM ai_chats WHERE id = ${chatId} AND owner = ${user.email}`;
+    if (!own[0]) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  } else {
+    if (regenerate) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    chatId = newId();
+    created = true;
+    await sql`INSERT INTO ai_chats (id, owner, title) VALUES (${chatId}, ${user.email}, ${titleFrom(text || files[0]?.name || "New chat")})`;
+  }
+
+  // Edit: drop the edited message and everything after it, then send the new text in its place.
+  const editFrom = /^\d+$/.test(String(body.editFrom ?? "")) ? String(body.editFrom) : null;
+  if (editFrom) await sql`DELETE FROM ai_messages WHERE chat_id = ${chatId} AND id >= ${editFrom}::bigint`;
+
+  let userMessageId = "";
+  if (regenerate) {
+    // Regenerate: remove the answers after the last question and answer it again.
+    await sql`DELETE FROM ai_messages WHERE chat_id = ${chatId} AND role = 'assistant'
+      AND id > COALESCE((SELECT max(id) FROM ai_messages WHERE chat_id = ${chatId} AND role = 'user'), 0)`;
+  } else {
+    const stored: Stored[] = files.map(({ name, type, size, text: t }) => ({ name, type, size, ...(t != null ? { text: t } : {}) }));
+    const ins = await sql`INSERT INTO ai_messages (chat_id, role, content, attachments)
+      VALUES (${chatId}, 'user', ${text}, ${JSON.stringify(stored)}) RETURNING id`;
+    userMessageId = String(ins[0].id);
+  }
+
+  const rows = (await sql`SELECT id, role, content, attachments FROM ai_messages WHERE chat_id = ${chatId}
+    ORDER BY id DESC LIMIT ${HISTORY}`).reverse();
+  if (!rows.length || rows[rows.length - 1].role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  const contents = rows.map((m, i) => {
+    const parts: Record<string, unknown>[] = partsFor(m.content, (m.attachments ?? []) as Stored[]);
+    // Images and PDFs travel with the message they were sent in (not stored).
+    if (i === rows.length - 1 && !regenerate)
+      for (const f of files)
+        if (f.data)
+          parts.push(model.vision ? { inline_data: { mime_type: f.type, data: f.data } } : { text: `\n[${f.name} is attached, but this model can't read images or PDFs. Say so briefly and suggest switching to a Gemini model.]` });
+    return { role: m.role === "assistant" ? "model" : "user", parts };
+  });
+
+  const payload: Record<string, unknown> = {
+    systemInstruction: { parts: [{ text: aiSystemPrompt(user, style) }] },
+    contents,
+    generationConfig: { temperature: style === "creative" ? 1 : 0.7, maxOutputTokens: 8192 },
+    ...(web ? { tools: [{ google_search: {} }] } : {}),
+  };
+
+  const ctrl = new AbortController();
+  const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(58_000)]);
+  let upstream: Response | { failed: number };
+  try {
+    if (provider === "rifaq") upstream = await callGemini(payload, key, signal, [...MODELS[model.key.slice(6) as ModelKey].ids]);
+    else if (provider === "gemini") upstream = await callGemini(payload, key, signal, [model.key.slice(7)]);
+    else {
+      // Groq and OpenRouter speak the OpenAI chat format.
+      const url = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+      const messages = [
+        { role: "system", content: aiSystemPrompt(user, style) },
+        ...contents.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts.map((p) => (p as { text?: string }).text ?? "").join("") })),
+      ];
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${providerKey}`,
+          ...(provider === "openrouter" ? { "http-referer": new URL(req.url).origin, "x-title": "Rifaq.ai" } : {}),
+        },
+        body: JSON.stringify({ model: model.key.slice(provider.length + 1), messages, stream: true, temperature: style === "creative" ? 1 : 0.7, max_tokens: 8192 }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+      }).catch((e) => {
+        if (ctrl.signal.aborted) throw e;
+        return null;
+      });
+      if (res?.ok && res.body) upstream = res;
+      else {
+        console.error("[ai]", provider, res?.status, (await res?.text().catch(() => ""))?.slice(0, 300));
+        upstream = { failed: res?.status ?? 504 };
+      }
+    }
+  } catch {
+    return new NextResponse(null, { status: 499 });
+  }
+  if (!(upstream instanceof Response))
+    return NextResponse.json({ error: upstream.failed === 429 ? "busy" : "unavailable", chatId, created }, { status: 502 });
+  await sql`INSERT INTO ai_usage (owner, day, count) VALUES (${user.email}, (now() AT TIME ZONE 'utc')::date, 1)
+    ON CONFLICT (owner, day) DO UPDATE SET count = ai_usage.count + 1`.catch((err) => console.error("[ai] usage count failed", err));
+
+  const reader = upstream.body!.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let full = "";
+  let finish = "";
+  let blocked = "";
+  let gone = false;
+  const sources = new Map<string, string>();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (s: string) => {
+        if (gone || !s) return;
+        try {
+          controller.enqueue(encoder.encode(s));
+        } catch {
+          gone = true;
+        }
+      };
+      const handle = (ev: string) => {
+        const data = ev.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
+        if (!data || data === "[DONE]") return;
+        try {
+          const json = JSON.parse(data);
+          if (json.choices) {
+            // OpenAI-format chunk (Groq / OpenRouter).
+            const c = json.choices[0];
+            if (c?.finish_reason) finish = c.finish_reason === "length" ? "MAX_TOKENS" : c.finish_reason === "content_filter" ? "SAFETY" : "STOP";
+            const t = String(c?.delta?.content ?? "").replaceAll(END, "");
+            if (t) {
+              full += t;
+              send(t);
+            }
+            return;
+          }
+          if (json.error) {
+            console.error("[ai] stream error", JSON.stringify(json.error).slice(0, 300));
+            return;
+          }
+          if (json.promptFeedback?.blockReason) blocked = json.promptFeedback.blockReason;
+          const cand = json.candidates?.[0];
+          if (cand?.finishReason) finish = cand.finishReason;
+          for (const ch of cand?.groundingMetadata?.groundingChunks ?? [])
+            if (ch?.web?.uri && /^https?:\/\//.test(ch.web.uri)) sources.set(ch.web.uri, String(ch.web.title || new URL(ch.web.uri).hostname));
+          const t = (cand?.content?.parts ?? [])
+            .map((p: { text?: string; thought?: boolean }) => (p.thought ? "" : (p.text ?? "")))
+            .join("")
+            .replaceAll(END, "");
+          if (t) {
+            full += t;
+            send(t);
+          }
+        } catch {
+          /* partial line */
+        }
+      };
+      let buf = "";
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const events = buf.split(/\r?\n\r?\n/);
+          buf = events.pop() ?? "";
+          for (const ev of events) handle(ev);
+          if (gone) break;
+        }
+        if (buf.trim()) handle(buf);
+      } catch {
+        /* upstream dropped: keep what arrived */
+      }
+      if (sources.size) {
+        const list = `\n\n**Sources**\n${[...sources].slice(0, 8).map(([u, t]) => `- [${t.replace(/[[\]]/g, "")}](${u})`).join("\n")}`;
+        full += list;
+        send(list);
+      }
+      const status = blocked || ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"].includes(finish)
+        ? "blocked"
+        : finish === "MAX_TOKENS" || (signal.aborted && !gone)
+          ? "cut"
+          : gone
+            ? "stopped"
+            : full
+              ? "ok"
+              : "empty";
+      let assistantId = "";
+      let saved = true;
+      try {
+        if (full.trim()) {
+          const ins = await sql`INSERT INTO ai_messages (chat_id, role, content) VALUES (${chatId}, 'assistant', ${full}) RETURNING id`;
+          assistantId = String(ins[0].id);
+        }
+        await sql`UPDATE ai_chats SET updated_at = now() WHERE id = ${chatId}`;
+      } catch (err) {
+        // The answer was shown; tell the client it wasn't saved rather than failing silently.
+        console.error("[ai] saving answer failed", err);
+        saved = false;
+      }
+      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved }));
+      if (!gone) controller.close();
+    },
+    cancel() {
+      // The user pressed Stop or left: stop reading, still save the partial answer above.
+      gone = true;
+      ctrl.abort();
+      reader.cancel().catch(() => {});
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "x-chat-id": chatId,
+      "x-user-message-id": userMessageId,
+      "x-chat-created": created ? "1" : "0",
+    },
+  });
+});

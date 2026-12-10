@@ -1,0 +1,955 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Monogram } from "@/components/Logo";
+import { AiMarkdown, splitArtifacts, type Artifact } from "./AiMarkdown";
+import { ArtifactPanel } from "./ArtifactPanel";
+
+type StoredFile = { name: string; type: string; size: number; text?: string };
+type PendingFile = StoredFile & { data?: string; preview?: string };
+type Msg = { key: string; id?: string; role: "user" | "assistant"; content: string; attachments: StoredFile[]; status?: string; pending?: boolean };
+type ChatRow = { id: string; title: string; pinned: boolean; updated_at: string };
+type ModelOpt = { key: string; label: string; hint: string; group: string; vision: boolean; web: boolean };
+
+const END = "\u001E";
+const STYLES = [
+  { key: "normal", label: "Normal" },
+  { key: "concise", label: "Concise" },
+  { key: "explanatory", label: "Explanatory" },
+  { key: "formal", label: "Formal" },
+  { key: "creative", label: "Creative" },
+] as const;
+const IDEAS = [
+  { t: "Build a tiny synth", p: "Build a playable synthesizer in one HTML page: my keyboard keys play notes, with a waveform picker and a live oscilloscope." },
+  { t: "Learn by running code", p: "Explain JavaScript closures like I'm new to coding, with a small example I can run and change." },
+  { t: "Design a landing page", p: "Design a modern landing page for a specialty coffee shop in Chennai, with a menu section and a booking form." },
+  { t: "Draw something", p: "Draw an SVG illustration of a lighthouse at sunset with soft gradients and birds." },
+  { t: "Plan a trip", p: "Plan a 3-day budget trip to Doha: day-by-day, with rough costs in QAR." },
+  { t: "Make a game", p: "Make a small browser game: a snake game with neon visuals, sound effects, and a high score saved locally." },
+];
+const TEXT_EXT = /\.(txt|md|csv|tsv|json|js|jsx|ts|tsx|css|scss|html|xml|yml|yaml|py|java|kt|go|rs|rb|php|c|h|cpp|cs|swift|sql|sh|env\.example|log)$/i;
+const MAX_IMG = 3 * 1024 * 1024;
+const MAX_INLINE_TOTAL = 4_000_000; // base64 characters per message, under the server limit
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+function greeting(name: string) {
+  const h = new Date().getHours();
+  const part = h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return `${part}, ${name.split(" ")[0]}`;
+}
+
+function groupOf(iso: string) {
+  const d = new Date(iso);
+  const days = (Date.now() - d.getTime()) / 864e5;
+  if (new Date().toDateString() === d.toDateString()) return "Today";
+  if (days < 7) return "Previous 7 days";
+  if (days < 30) return "Previous 30 days";
+  return "Older";
+}
+
+const plain = (md: string) =>
+  md
+    .replace(/```[\s\S]*?(```|$)/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[#*_>|-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+async function readFile(f: File): Promise<PendingFile | string> {
+  const isText = f.type.startsWith("text/") || /json|xml|javascript|typescript/.test(f.type) || TEXT_EXT.test(f.name);
+  if (isText) {
+    if (f.size > 400_000) return `${f.name} is too large (max 400 KB for text files).`;
+    return { name: f.name, type: f.type || "text/plain", size: f.size, text: await f.text() };
+  }
+  if (/^image\/|^application\/pdf$/.test(f.type)) {
+    if (f.size > MAX_IMG) return `${f.name} is too large (max 3 MB for images and PDFs).`;
+    const data = await new Promise<string>((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(",")[1] ?? "");
+      r.onerror = rej;
+      r.readAsDataURL(f);
+    });
+    return { name: f.name, type: f.type, size: f.size, data, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined };
+  }
+  return `${f.name}: only images, PDFs and text/code files are supported.`;
+}
+
+type Recognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start(): void;
+  stop(): void;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+};
+
+export function AiApp({ user, limit, models }: { user: { name: string; email: string }; limit: number; models: ModelOpt[] }) {
+  const router = useRouter();
+  const [chats, setChats] = useState<ChatRow[]>([]);
+  const [usage, setUsage] = useState({ used: 0, limit });
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [input, setInput] = useState("");
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [model, setModel] = useState("rifaq:balanced");
+  const [style, setStyle] = useState("normal");
+  const [web, setWeb] = useState(false);
+  const [side, setSide] = useState(false);
+  const [q, setQ] = useState("");
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [runArtifact, setRunArtifact] = useState<Artifact | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const recRef = useRef<Recognition | null>(null);
+  const stick = useRef(true);
+
+  /* eslint-disable react-hooks/set-state-in-effect -- mount-time reads of localStorage and the URL */
+  // Preferences (read once from localStorage, an external store, after hydration).
+  useEffect(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem("rifaq-ai-prefs") || "{}");
+      if (p.model && models.some((m) => m.key === p.model)) setModel(p.model);
+      if (p.style) setStyle(p.style);
+      if (typeof p.web === "boolean") setWeb(p.web);
+    } catch {}
+  }, [models]);
+  useEffect(() => {
+    try {
+      localStorage.setItem("rifaq-ai-prefs", JSON.stringify({ model, style, web }));
+    } catch {}
+  }, [model, style, web]);
+
+  const loadChats = useCallback(async (query = "") => {
+    const r = await fetch(`/api/ai/chats${query ? `?q=${encodeURIComponent(query)}` : ""}`, { cache: "no-store" }).catch(() => null);
+    if (!r) return setError("You're offline or the server can't be reached. Your chats will load when you reconnect.");
+    if (r.status === 401) return router.push("/admin/login?next=/ai");
+    if (!r.ok) return;
+    const j = await r.json();
+    setChats(j.chats);
+    setUsage(j.usage);
+  }, [router]);
+
+  const openChat = useCallback(async (id: string) => {
+    abortRef.current?.abort();
+    setLoadingChat(true);
+    setError(null);
+    setEditing(null);
+    setActiveKey(null);
+    setRunArtifact(null);
+    setSide(false);
+    try {
+      const r = await fetch(`/api/ai/chats/${id}`, { cache: "no-store" }).catch(() => null);
+      if (!r || !r.ok) {
+        setError(r?.status === 404 ? "That chat doesn't exist anymore." : "That chat couldn't be opened. Check your connection and try again.");
+        if (r?.status === 404) history.replaceState(null, "", "/ai");
+        return;
+      }
+      const j = await r.json();
+      setChatId(id);
+      setMsgs(j.messages.map((m: { id: string; role: Msg["role"]; content: string; attachments: StoredFile[] }) => ({ key: `m${m.id}`, id: m.id, role: m.role, content: m.content, attachments: m.attachments ?? [] })));
+      history.replaceState(null, "", `/ai?c=${id}`);
+      stick.current = true;
+    } finally {
+      setLoadingChat(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadChats();
+    const c = new URLSearchParams(location.search).get("c");
+    if (c) openChat(c);
+  }, [loadChats, openChat]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Search (debounced).
+  useEffect(() => {
+    const t = setTimeout(() => loadChats(q.trim()), 250);
+    return () => clearTimeout(t);
+  }, [q, loadChats]);
+
+  // Follow the newest text unless the user scrolled up.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && stick.current) el.scrollTop = el.scrollHeight;
+  }, [msgs]);
+
+  const newChat = useCallback(() => {
+    abortRef.current?.abort();
+    setChatId(null);
+    setMsgs([]);
+    setError(null);
+    setEditing(null);
+    setActiveKey(null);
+    setRunArtifact(null);
+    setSide(false);
+    history.replaceState(null, "", "/ai");
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }, []);
+
+  // Shortcuts: ⌘/Ctrl+Shift+O new chat, ⌘/Ctrl+K search, Esc stops an answer.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        newChat();
+      } else if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSide(true);
+        requestAnimationFrame(() => searchRef.current?.focus());
+      } else if (e.key === "Escape" && abortRef.current) abortRef.current.abort();
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [newChat]);
+
+  // Every artifact in the conversation (latest last), and the one open in the panel.
+  const artifacts = useMemo(() => msgs.filter((m) => m.role === "assistant").flatMap((m) => splitArtifacts(m.content, m.key).artifacts), [msgs]);
+  const active = (activeKey && artifacts.find((a) => a.key === activeKey)) || runArtifact;
+  const versions = active ? artifacts.filter((a) => a.title === active.title && a.type === active.type) : [];
+
+  async function send(opts: { text: string; files: PendingFile[]; editFrom?: string; regenerate?: boolean }) {
+    if (busy) return;
+    if (usage.used >= usage.limit) {
+      setError(`You've used today's ${usage.limit} messages. The limit resets at midnight UTC.`);
+      return;
+    }
+    setError(null);
+    setEditing(null);
+    stick.current = true;
+    const aKey = `a${uid()}`;
+    const uKey = `u${uid()}`;
+    setMsgs((prev) => {
+      let base = prev;
+      if (opts.editFrom) {
+        const i = prev.findIndex((m) => m.id === opts.editFrom);
+        if (i >= 0) base = prev.slice(0, i);
+      }
+      if (opts.regenerate) {
+        let i = base.length;
+        while (i > 0 && base[i - 1].role === "assistant") i--;
+        base = base.slice(0, i);
+      } else {
+        base = [...base, { key: uKey, role: "user", content: opts.text, attachments: opts.files.map(({ name, type, size, text, preview }) => ({ name, type, size, text, preview }) as StoredFile) }];
+      }
+      return [...base, { key: aKey, role: "assistant", content: "", attachments: [], pending: true }];
+    });
+    const update = (fn: (m: Msg) => Msg) => setMsgs((prev) => prev.map((m) => (m.key === aKey ? fn(m) : m)));
+
+    setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    let followed = 0;
+    try {
+      const r = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          chatId,
+          text: opts.text,
+          attachments: opts.files.map(({ name, type, size, text, data }) => ({ name, type, size, ...(text != null ? { text } : { data }) })),
+          model,
+          style,
+          web: webOn,
+          editFrom: opts.editFrom,
+          regenerate: opts.regenerate,
+        }),
+        signal: ctrl.signal,
+      });
+      const newId = r.headers.get("x-chat-id");
+      if (!r.ok || !r.body) {
+        const j = r.status === 413 ? { error: "too_large" } : await r.json().catch(() => ({ error: r.status >= 500 ? "server" : "" }));
+        if (j.chatId && !chatId) {
+          setChatId(j.chatId);
+          history.replaceState(null, "", `/ai?c=${j.chatId}`);
+          loadChats();
+        }
+        const why: Record<string, string> = {
+          limit: `You've used today's ${j.limit ?? usage.limit} messages. The limit resets at midnight UTC.`,
+          busy: "Rifaq.ai is very busy right now. Try again in a moment.",
+          unavailable: "Couldn't reach the model. Try again, or switch model.",
+          not_configured: "Rifaq.ai isn't switched on yet (no Gemini key on the server).",
+          no_database: "Rifaq.ai needs the database connected to save chats.",
+          too_long: "That message is too long (max 20,000 characters).",
+          bad_files: "One of the files couldn't be sent (type or size).",
+          too_large: "Those attachments are too large to send together. Try fewer or smaller files.",
+          unauthorized: "Your sign-in expired. Please sign in again.",
+          server: "Something went wrong on the server. Your message may not have been saved; try again.",
+          not_found: "This chat no longer exists. Start a new one.",
+        };
+        update((m) => ({ ...m, pending: false, status: "error", content: "" }));
+        setError(why[j.error] ?? "Something went wrong. Please try again.");
+        if (r.status === 401) router.push("/admin/login?next=/ai");
+        return;
+      }
+      const userId = r.headers.get("x-user-message-id") || undefined;
+      if (newId && newId !== chatId) {
+        setChatId(newId);
+        history.replaceState(null, "", `/ai?c=${newId}`);
+      }
+      if (userId) setMsgs((prev) => prev.map((m) => (m.key === uKey ? { ...m, id: userId } : m)));
+      setUsage((u) => ({ ...u, used: u.used + 1 }));
+
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let all = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        all += dec.decode(value, { stream: true });
+        const [text] = all.split(END);
+        update((m) => ({ ...m, content: text, pending: false }));
+        // Open an artifact in the panel as soon as one starts streaming.
+        // Count openings, not parsed blocks: the title line may not have finished arriving yet.
+        const opened = (text.match(/```artifact[ \t]+(html|svg)/g) ?? []).length;
+        if (opened > followed) {
+          followed = opened;
+          setRunArtifact(null);
+          setActiveKey(`${aKey}:${opened - 1}`);
+        }
+      }
+      const [text, trailer] = all.split(END);
+      let meta: { status?: string; assistantId?: string; saved?: boolean } = {};
+      try {
+        meta = trailer ? JSON.parse(trailer) : {};
+      } catch {}
+      update((m) => ({ ...m, content: text, pending: false, id: meta.assistantId || undefined, status: meta.status }));
+      if (meta.status === "blocked") setError("That request was blocked by the safety filter. Try rephrasing it.");
+      else if (meta.status === "empty") setError("No answer came back. Try regenerating or another model.");
+      else if (meta.saved === false) setError("The answer couldn't be saved to this chat. Copy anything you need.");
+      else if (!trailer && !ctrl.signal.aborted) {
+        update((m) => ({ ...m, status: "interrupted" }));
+        setError("The connection dropped before the answer finished.");
+      }
+    } catch (e) {
+      if ((e as Error).name === "AbortError") update((m) => ({ ...m, pending: false, status: "stopped" }));
+      else {
+        update((m) => ({ ...m, pending: false, status: "error" }));
+        setError("The connection dropped. Try again.");
+      }
+    } finally {
+      setBusy(false);
+      abortRef.current = null;
+      loadChats(q.trim());
+    }
+  }
+
+  function submit() {
+    const text = input.trim();
+    if ((!text && !files.length) || busy) return;
+    send({ text, files });
+    setInput("");
+    setFiles([]);
+    if (inputRef.current) inputRef.current.style.height = "";
+  }
+
+  async function addFiles(list: FileList | File[]) {
+    const room = 5 - files.length;
+    const picked = [...list].slice(0, Math.max(0, room));
+    const results = await Promise.all(picked.map((f) => readFile(f).catch(() => `${f.name} couldn't be read.`)));
+    const bad = results.filter((x): x is string => typeof x === "string");
+    let inline = files.reduce((n, f) => n + (f.data?.length ?? 0), 0);
+    const ok = results.filter((x): x is PendingFile => {
+      if (typeof x === "string") return false;
+      inline += x.data?.length ?? 0;
+      if (inline > MAX_INLINE_TOTAL) {
+        bad.push(`${x.name} skipped: images and PDFs in one message must total under 3 MB.`);
+        return false;
+      }
+      return true;
+    });
+    if (list.length > room) bad.push("Up to 5 files per message.");
+    setFiles((f) => [...f, ...ok]);
+    setError(bad.length ? bad.join(" ") : null);
+  }
+
+  async function fork(messageId?: string) {
+    if (!chatId || !messageId) return;
+    const r = await fetch(`/api/ai/chats/${chatId}/fork`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messageId }) }).catch(() => null);
+    if (!r?.ok) return setError("Couldn't fork this chat. Try again.");
+    const { id } = await r.json();
+    await loadChats();
+    await openChat(id);
+  }
+
+  async function patchChat(id: string, body: Record<string, unknown>) {
+    const r = await fetch(`/api/ai/chats/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (!r?.ok) setError("Couldn't update that chat. Try again.");
+    loadChats(q.trim());
+  }
+
+  async function deleteChat(id: string) {
+    const r = await fetch(`/api/ai/chats/${id}`, { method: "DELETE" }).catch(() => null);
+    setConfirmDel(null);
+    if (!r?.ok) return setError("Couldn't delete that chat. Try again.");
+    if (id === chatId) newChat();
+    loadChats(q.trim());
+  }
+
+  function toggleMic() {
+    if (listening) return recRef.current?.stop();
+    const W = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
+    const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
+    if (!Ctor) return setError("Voice input isn't supported in this browser. Try Chrome or Edge.");
+    const rec = new Ctor();
+    rec.lang = navigator.language || "en-US";
+    rec.interimResults = true;
+    rec.continuous = true;
+    const base = input ? `${input.trimEnd()} ` : "";
+    let finals = "";
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) finals += res[0].transcript;
+        else interim += res[0].transcript;
+      }
+      setInput(base + finals + interim);
+    };
+    rec.onerror = (e) => {
+      if (e.error !== "aborted" && e.error !== "no-speech") setError(e.error === "not-allowed" ? "Microphone access was blocked." : "Voice input stopped.");
+    };
+    rec.onend = () => {
+      setListening(false);
+      recRef.current = null;
+      inputRef.current?.focus();
+    };
+    recRef.current = rec;
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      recRef.current = null;
+      setError("Couldn't start voice input. Check microphone permission.");
+    }
+  }
+
+  function speak(m: Msg) {
+    if (!("speechSynthesis" in window)) return;
+    if (speakingKey === m.key) {
+      speechSynthesis.cancel();
+      setSpeakingKey(null);
+      return;
+    }
+    speechSynthesis.cancel();
+    const parts = plain(splitArtifacts(m.content, m.key).md).match(/[^.!?]+[.!?]*/g) ?? [];
+    parts.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p.trim());
+      u.rate = 1.03;
+      if (i === parts.length - 1) u.onend = () => setSpeakingKey(null);
+      speechSynthesis.speak(u);
+    });
+    setSpeakingKey(m.key);
+  }
+
+  const current = models.find((m) => m.key === model) ?? models[0];
+  const webOn = web && Boolean(current?.web);
+  const modelGroups = useMemo(() => {
+    const g = new Map<string, ModelOpt[]>();
+    for (const m of models) g.set(m.group, [...(g.get(m.group) ?? []), m]);
+    return [...g];
+  }, [models]);
+  const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant");
+  const empty = !msgs.length && !loadingChat;
+  const groups = useMemo(() => {
+    const g = new Map<string, ChatRow[]>();
+    for (const c of chats) {
+      const k = c.pinned ? "Pinned" : groupOf(c.updated_at);
+      g.set(k, [...(g.get(k) ?? []), c]);
+    }
+    const order = ["Pinned", "Today", "Previous 7 days", "Previous 30 days", "Older"];
+    return [...g].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  }, [chats]);
+  const title = chats.find((c) => c.id === chatId)?.title;
+
+  return (
+    <div
+      className="ai-app flex h-dvh"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setDrag(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDrag(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDrag(false);
+        if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+      }}
+    >
+      {/* ── Sidebar: saved chats ─────────────────────────────── */}
+      {side && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSide(false)} />}
+      <aside className={`ai-side ${side ? "is-open" : ""}`} aria-label="Chats">
+        <div className="flex items-center gap-2 px-3 pt-3">
+          <button type="button" onClick={newChat} className="flex items-center gap-2 font-display text-lg font-semibold">
+            <Monogram className="h-7 w-9" />
+            Rifaq<span className="text-accent">.ai</span>
+          </button>
+        </div>
+        <div className="grid gap-2 p-3">
+          <button type="button" onClick={newChat} className="ai-new">
+            <span aria-hidden="true">＋</span> New chat
+            <kbd className="ms-auto">⇧⌘O</kbd>
+          </button>
+          <label className="relative block">
+            <span className="sr-only">Search chats</span>
+            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats…" className="ai-search" />
+            <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2">⌘K</kbd>
+          </label>
+        </div>
+        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {!chats.length && <p className="px-3 py-6 text-center text-sm text-muted">{q ? "No chats match." : "Your chats will appear here."}</p>}
+          {groups.map(([g, list]) => (
+            <div key={g} className="mt-3">
+              <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">{g}</p>
+              <ul>
+                {list.map((c) => (
+                  <li key={c.id} className={`ai-row ${c.id === chatId ? "is-active" : ""}`}>
+                    {renaming?.id === c.id ? (
+                      <form
+                        className="flex-1"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          patchChat(c.id, { title: renaming.title });
+                          setRenaming(null);
+                        }}
+                      >
+                        <input
+                          autoFocus
+                          value={renaming.title}
+                          onChange={(e) => setRenaming({ id: c.id, title: e.target.value })}
+                          onBlur={() => setRenaming(null)}
+                          onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                          className="w-full rounded-md border border-accent bg-bg px-2 py-1 text-sm outline-none"
+                          aria-label="Chat title"
+                        />
+                      </form>
+                    ) : confirmDel === c.id ? (
+                      <span className="flex flex-1 items-center gap-2 px-2 py-1.5 text-sm">
+                        Delete?
+                        <button type="button" className="ai-chip ai-chip-danger" onClick={() => deleteChat(c.id)}>
+                          Delete
+                        </button>
+                        <button type="button" className="ai-chip" onClick={() => setConfirmDel(null)}>
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <>
+                        <button type="button" className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm" onClick={() => openChat(c.id)} title={c.title}>
+                          {c.pinned && <span className="me-1 text-accent" aria-label="Pinned">•</span>}
+                          {c.title}
+                        </button>
+                        <span className="relative">
+                          <button type="button" className="ai-row-more" aria-label={`Options for ${c.title}`} aria-expanded={menuFor === c.id} onClick={() => setMenuFor(menuFor === c.id ? null : c.id)}>
+                            ⋯
+                          </button>
+                          {menuFor === c.id && (
+                            <span role="menu" className="ai-menu" onMouseLeave={() => setMenuFor(null)}>
+                              <button role="menuitem" type="button" onClick={() => (setMenuFor(null), setRenaming({ id: c.id, title: c.title }))}>
+                                Rename
+                              </button>
+                              <button role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { pinned: !c.pinned }))}>
+                                {c.pinned ? "Unpin" : "Pin"}
+                              </button>
+                              <button role="menuitem" type="button" className="text-red-500" onClick={() => (setMenuFor(null), setConfirmDel(c.id))}>
+                                Delete
+                              </button>
+                            </span>
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div className="border-t border-line p-3 text-xs text-muted">
+          <div className="mb-2 h-1 overflow-hidden rounded-full bg-line" aria-hidden="true">
+            <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }} />
+          </div>
+          <p className="flex items-center justify-between">
+            <span>
+              {usage.used} / {usage.limit} messages today
+            </span>
+            <button
+              type="button"
+              className="ai-chip"
+              onClick={() => {
+                const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+                document.documentElement.dataset.theme = t;
+                try {
+                  localStorage.setItem("theme", t);
+                } catch {}
+              }}
+            >
+              Theme
+            </button>
+          </p>
+          <p className="mt-2 flex items-center justify-between gap-2">
+            <span className="truncate" title={user.email}>
+              {user.name}
+            </span>
+            <span className="flex gap-2">
+              <Link className="hover:text-accent" href="/">
+                Portfolio
+              </Link>
+              <Link className="hover:text-accent" href="/api/auth/signout" prefetch={false}>
+                Sign out
+              </Link>
+            </span>
+          </p>
+        </div>
+      </aside>
+
+      {/* ── Conversation ─────────────────────────────────────── */}
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line/60 px-3">
+          <button type="button" className="ai-icon-btn md:hidden" aria-label="Open chats" onClick={() => setSide(true)}>
+            ☰
+          </button>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{title ?? (msgs.length ? "New chat" : "")}</p>
+          <label className="sr-only" htmlFor="ai-model">
+            Model
+          </label>
+          <select id="ai-model" value={model} onChange={(e) => setModel(e.target.value)} className="ai-select max-w-[11rem] sm:max-w-[16rem]" title={current?.hint}>
+            {modelGroups.map(([g, list]) => (
+              <optgroup key={g} label={g}>
+                {list.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <button type="button" className="ai-icon-btn" aria-label="New chat" onClick={newChat}>
+            ✎
+          </button>
+        </header>
+
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
+          {empty ? (
+            <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
+              <Monogram className="ai-hero-mark h-14 w-[4.4rem]" />
+              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{greeting(user.name)}</h1>
+              <p className="mt-2 text-muted">Ask anything, attach files, or have me build something you can run and edit.</p>
+              <div className="mt-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {IDEAS.map((i, n) => (
+                  <button
+                    key={i.t}
+                    type="button"
+                    style={{ "--i": n } as React.CSSProperties}
+                    className="ai-idea"
+                    onClick={() => {
+                      setInput(i.p);
+                      requestAnimationFrame(() => inputRef.current?.focus());
+                    }}
+                  >
+                    <span className="font-medium text-text">{i.t}</span>
+                    <span className="mt-1 line-clamp-2 text-xs text-muted">{i.p}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-6 text-xs text-muted">
+                Tip: say <em>“build…”</em> or <em>“draw…”</em> to get a live artifact, or open a{" "}
+                <button
+                  type="button"
+                  className="text-accent underline underline-offset-2"
+                  onClick={() =>
+                    setRunArtifact({
+                      key: `play:${uid()}`,
+                      title: "Playground",
+                      type: "html",
+                      done: true,
+                      code: `<!doctype html>\n<html>\n<head>\n  <style>\n    body { font-family: system-ui; display: grid; place-items: center; height: 100vh; margin: 0; background: #0c0f15; color: #e6e9ef; }\n    button { font-size: 1.2rem; padding: .6em 1.2em; border-radius: 999px; border: 0; background: #2fb8a6; color: #04201c; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <button onclick="this.textContent = 'Clicked ' + (++n) + '×'">Click me</button>\n  <script>let n = 0;</script>\n</body>\n</html>`,
+                    })
+                  }
+                >
+                  blank code playground
+                </button>
+                .
+              </p>
+            </div>
+          ) : (
+            <div className="mx-auto max-w-3xl px-4 pb-6 pt-4">
+              {loadingChat && <p className="py-10 text-center text-sm text-muted">Opening chat…</p>}
+              {msgs.map((m, idx) => {
+                const isLast = m.key === lastAssistant?.key;
+                if (m.role === "user")
+                  return (
+                    <div key={m.key} className="group mt-6 flex flex-col items-end">
+                      {editing?.id && editing.id === m.id ? (
+                        <form
+                          className="w-full max-w-[85%]"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (editing.text.trim()) send({ text: editing.text.trim(), files: [], editFrom: m.id });
+                          }}
+                        >
+                          <textarea
+                            autoFocus
+                            value={editing.text}
+                            onChange={(e) => setEditing({ id: editing.id, text: e.target.value })}
+                            rows={Math.min(10, editing.text.split("\n").length + 1)}
+                            className="w-full rounded-2xl border border-accent bg-surface p-3 text-[0.95rem] outline-none"
+                          />
+                          <span className="mt-1 flex justify-end gap-1.5">
+                            <button type="button" className="ai-chip" onClick={() => setEditing(null)}>
+                              Cancel
+                            </button>
+                            <button type="submit" className="ai-chip ai-chip-accent" disabled={busy}>
+                              Save & send
+                            </button>
+                          </span>
+                        </form>
+                      ) : (
+                        <>
+                          {m.attachments.length > 0 && (
+                            <div className="mb-1.5 flex max-w-[85%] flex-wrap justify-end gap-1.5">
+                              {m.attachments.map((f, i) =>
+                                (f as PendingFile).preview ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img key={i} src={(f as PendingFile).preview} alt={f.name} className="h-24 rounded-xl border border-line object-cover" />
+                                ) : (
+                                  <span key={i} className="ai-file">
+                                    {f.type.startsWith("image/") ? "🖼" : f.type === "application/pdf" ? "📄" : "📎"} {f.name}
+                                  </span>
+                                ),
+                              )}
+                            </div>
+                          )}
+                          {m.content && <div className="ai-user-bubble">{m.content}</div>}
+                          <div className="ai-actions">
+                            <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
+                              Copy
+                            </button>
+                            {m.id && !busy && (
+                              <button type="button" onClick={() => setEditing({ id: m.id!, text: m.content })}>
+                                Edit
+                              </button>
+                            )}
+                            {m.id && !busy && (
+                              <button type="button" onClick={() => fork(m.id)} title="Start a new chat from this point">
+                                Fork
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                return (
+                  <div key={m.key} className="group mt-5 flex gap-3">
+                    <Monogram className={`mt-0.5 h-6 w-8 shrink-0 ${m.pending || (busy && isLast) ? "ai-think" : ""}`} />
+                    <div className="min-w-0 flex-1">
+                      {m.pending ? (
+                        <p className="ai-thinking-text">{webOn ? "Searching the web and thinking…" : "Thinking…"}</p>
+                      ) : (
+                        <AiMarkdown
+                          text={m.content}
+                          msgKey={m.key}
+                          activeKey={active?.key}
+                          onOpenArtifact={(a) => {
+                            if (a.key.startsWith("run:")) {
+                              setActiveKey(null);
+                              setRunArtifact({ ...a, key: `run:${uid()}` });
+                            } else {
+                              setRunArtifact(null);
+                              setActiveKey(a.key);
+                            }
+                          }}
+                        />
+                      )}
+                      {m.status === "stopped" && <p className="mt-1 text-xs text-muted">Stopped.</p>}
+                      {m.status === "cut" && <p className="mt-1 text-xs text-muted">The answer hit its length limit. Say “continue” for the rest.</p>}
+                      {!m.pending && !(busy && isLast) && (m.content || m.status === "error") && (
+                        <div className="ai-actions justify-start">
+                          {m.content && (
+                            <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
+                              Copy
+                            </button>
+                          )}
+                          {m.content && (
+                            <button type="button" onClick={() => speak(m)}>
+                              {speakingKey === m.key ? "Stop reading" : "Read aloud"}
+                            </button>
+                          )}
+                          {isLast && chatId && (
+                            <button type="button" onClick={() => send({ text: "", files: [], regenerate: true })}>
+                              Regenerate
+                            </button>
+                          )}
+                          {m.id && (
+                            <button type="button" onClick={() => fork(m.id)} title="Start a new chat from this answer">
+                              Fork from here
+                            </button>
+                          )}
+                          {idx === msgs.length - 1 && m.status === "error" && <span className="text-xs text-muted">No answer</span>}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* ── Composer ─────────────────────────────────────── */}
+        <div className="shrink-0 px-3 pb-3 sm:px-4">
+          <div className="mx-auto max-w-3xl">
+            {error && (
+              <p role="alert" className="mb-2 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+                <span className="flex-1">{error}</span>
+                <button type="button" className="text-muted hover:text-text" aria-label="Dismiss" onClick={() => setError(null)}>
+                  ✕
+                </button>
+              </p>
+            )}
+            <form
+              className={`ai-composer ${drag ? "is-drag" : ""}`}
+              onSubmit={(e) => {
+                e.preventDefault();
+                submit();
+              }}
+            >
+              {files.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+                  {files.map((f, i) => (
+                    <span key={i} className="ai-file">
+                      {f.preview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={f.preview} alt="" className="h-6 w-6 rounded object-cover" />
+                      ) : (
+                        <span aria-hidden="true">{f.type === "application/pdf" ? "📄" : "📎"}</span>
+                      )}
+                      <span className="max-w-40 truncate">{f.name}</span>
+                      <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, k) => k !== i))}>
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <label htmlFor="ai-input" className="sr-only">
+                Message Rifaq.ai
+              </label>
+              <textarea
+                id="ai-input"
+                ref={inputRef}
+                value={input}
+                rows={1}
+                placeholder={listening ? "Listening…" : "Message Rifaq.ai"}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  const el = e.currentTarget;
+                  el.style.height = "auto";
+                  el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                onPaste={(e) => {
+                  const imgs = [...e.clipboardData.files];
+                  if (imgs.length) {
+                    e.preventDefault();
+                    addFiles(imgs);
+                  }
+                }}
+                className="ai-input"
+              />
+              <div className="flex items-center gap-1 px-2 pb-2">
+                <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,text/*,.md,.csv,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.java,.go,.rs,.sql,.yml,.yaml,.sh" onChange={(e) => e.target.files && (addFiles(e.target.files), (e.target.value = ""))} />
+                <button type="button" className="ai-icon-btn" aria-label="Attach files" title="Attach images, PDFs or code files" onClick={() => fileRef.current?.click()}>
+                  📎
+                </button>
+                <button
+                  type="button"
+                  className={`ai-icon-btn ${webOn ? "is-on" : ""}`}
+                  aria-pressed={webOn}
+                  disabled={!current?.web}
+                  title={current?.web ? "Search the web for up-to-date answers" : "Web search works with Gemini models"}
+                  onClick={() => setWeb((w) => !w)}
+                >
+                  🌐<span className="ms-1 hidden text-xs sm:inline">Web</span>
+                </button>
+                <label className="sr-only" htmlFor="ai-style">
+                  Response style
+                </label>
+                <select id="ai-style" value={style} onChange={(e) => setStyle(e.target.value)} className="ai-select" title="Response style">
+                  {STYLES.map((s) => (
+                    <option key={s.key} value={s.key}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="flex-1" />
+                <button type="button" className={`ai-icon-btn ${listening ? "is-on ai-rec" : ""}`} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Voice input"} onClick={toggleMic}>
+                  🎙
+                </button>
+                {busy ? (
+                  <button type="button" className="ai-send" aria-label="Stop answering" onClick={() => abortRef.current?.abort()}>
+                    ■
+                  </button>
+                ) : (
+                  <button type="submit" className="ai-send" aria-label="Send" disabled={!input.trim() && !files.length}>
+                    ↑
+                  </button>
+                )}
+              </div>
+            </form>
+            <p className="mt-1.5 text-center text-[11px] text-muted">Rifaq.ai can make mistakes. Check important info.</p>
+          </div>
+        </div>
+      </main>
+
+      {/* ── Artifact panel ───────────────────────────────────── */}
+      {active && (
+        <ArtifactPanel
+          key={active.key}
+          artifact={active}
+          versions={versions.length ? versions : [active]}
+          onSelect={(a) => setActiveKey(a.key)}
+          onClose={() => {
+            setActiveKey(null);
+            setRunArtifact(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,179 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Artifact } from "./AiMarkdown";
+
+/** The page the preview frame runs. Sandboxed without same-origin, so it can't touch this site. */
+export function artifactDoc(type: Artifact["type"], code: string) {
+  if (type === "svg")
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:grid;place-items:center;background:#fff}svg{max-width:100%;max-height:100vh;height:auto}</style></head><body>${code}</body></html>`;
+  if (type === "js")
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;background:#0c0f15;color:#e6e9ef}pre{margin:0;padding:14px;white-space:pre-wrap}.e{color:#ff8a80}</style></head><body><pre id="o"></pre><script>
+var o=document.getElementById("o");function w(c,a){var s=document.createElement("div");if(c)s.className=c;s.textContent=[].map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x,null,2):String(x)}catch(e){return String(x)}}).join(" ");o.appendChild(s)}
+console.log=console.info=function(){w("",arguments)};console.warn=console.error=function(){w("e",arguments)};window.onerror=function(m){w("e",["Error: "+m])};
+</script><script>${code.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
+  return /<html[\s>]/i.test(code) ? code : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${code}</body></html>`;
+}
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artifact";
+
+export function ArtifactPanel({
+  artifact,
+  versions,
+  onSelect,
+  onClose,
+}: {
+  artifact: Artifact;
+  versions: Artifact[];
+  onSelect: (a: Artifact) => void;
+  onClose: () => void;
+}) {
+  // Remounted per artifact (key), so all of this starts fresh for each one.
+  const [userTab, setTab] = useState<"preview" | "code" | null>(null);
+  const [edits, setEdits] = useState<string | null>(null); // null = not edited: follow the model's code
+  const [liveEdit, setLiveEdit] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
+  const [reload, setReload] = useState(0);
+  const codeRef = useRef<HTMLTextAreaElement>(null);
+
+  const edited = edits !== null;
+  const code = edits ?? artifact.code;
+  // While it's still being written, show the code; once finished, run it (unless the user picked a tab).
+  const tab = userTab ?? (artifact.done ? "preview" : "code");
+  const setCode = (v: string) => setEdits(v);
+
+  // While streaming, keep the code view scrolled to the newest line.
+  useEffect(() => {
+    if (!artifact.done && codeRef.current) codeRef.current.scrollTop = codeRef.current.scrollHeight;
+  }, [artifact.code, artifact.done]);
+
+  // Edits re-run the preview after a short pause.
+  useEffect(() => {
+    if (edits === null) return;
+    const t = setTimeout(() => setLiveEdit(edits), 450);
+    return () => clearTimeout(t);
+  }, [edits]);
+
+  const live = edited ? (liveEdit ?? artifact.code) : artifact.code;
+  const doc = useMemo(() => artifactDoc(artifact.type, live), [artifact.type, live]);
+  const n = versions.findIndex((v) => v.key === artifact.key);
+
+  return (
+    <section
+      aria-label={`Artifact: ${artifact.title}`}
+      className={`ai-panel ${full ? "is-full" : ""}`}
+    >
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{artifact.title}</p>
+          <p className="text-[11px] text-muted">
+            {artifact.type.toUpperCase()}
+            {versions.length > 1 && ` · version ${n + 1} of ${versions.length}`}
+            {edited && " · edited"}
+            {!artifact.done && " · building…"}
+          </p>
+        </div>
+        {versions.length > 1 && (
+          <span className="flex">
+            <button type="button" className="ai-icon-btn" aria-label="Previous version" disabled={n <= 0} onClick={() => onSelect(versions[n - 1])}>
+              ‹
+            </button>
+            <button type="button" className="ai-icon-btn" aria-label="Next version" disabled={n >= versions.length - 1} onClick={() => onSelect(versions[n + 1])}>
+              ›
+            </button>
+          </span>
+        )}
+        <div role="tablist" className="flex rounded-full border border-line p-0.5 text-xs">
+          {(["preview", "code"] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              type="button"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`rounded-full px-3 py-1 capitalize ${tab === t ? "bg-accent text-bg" : "text-muted hover:text-text"}`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="ai-icon-btn" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => setFull((f) => !f)}>
+          {full ? "⤡" : "⤢"}
+        </button>
+        <button type="button" className="ai-icon-btn" aria-label="Close artifact" onClick={onClose}>
+          ✕
+        </button>
+      </header>
+
+      <div className="relative min-h-0 flex-1">
+        {tab === "preview" ? (
+          <iframe
+            key={reload}
+            title={artifact.title}
+            srcDoc={doc}
+            sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
+            allow="fullscreen; clipboard-write"
+            className="h-full w-full border-0 bg-white"
+          />
+        ) : (
+          <textarea
+            ref={codeRef}
+            value={code}
+            spellCheck={false}
+            dir="ltr"
+            aria-label="Code (editable)"
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Tab" && !e.shiftKey) {
+                e.preventDefault();
+                const el = e.currentTarget;
+                const { selectionStart: s, selectionEnd: en } = el;
+                const v = el.value.slice(0, s) + "  " + el.value.slice(en);
+                setCode(v);
+                requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+              }
+            }}
+            className="ai-editor"
+          />
+        )}
+      </div>
+
+      <footer className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2 text-xs">
+        <button type="button" className="ai-chip" onClick={() => setReload((r) => r + 1)}>
+          ↻ Re-run
+        </button>
+        <button type="button" className="ai-chip" onClick={() => navigator.clipboard?.writeText(code)}>
+          Copy code
+        </button>
+        <button
+          type="button"
+          className="ai-chip"
+          onClick={() => {
+            const svg = artifact.type === "svg";
+            const blob = new Blob([svg ? code : artifactDoc(artifact.type, code)], { type: svg ? "image/svg+xml" : "text/html" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `${slug(artifact.title)}.${svg ? "svg" : "html"}`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+          }}
+        >
+          Download
+        </button>
+        {edited && (
+          <button
+            type="button"
+            className="ai-chip"
+            onClick={() => {
+              setEdits(null);
+              setLiveEdit(null);
+            }}
+          >
+            Reset edits
+          </button>
+        )}
+        <span className="ms-auto text-muted">Edit the code: the preview updates as you type.</span>
+      </footer>
+    </section>
+  );
+}

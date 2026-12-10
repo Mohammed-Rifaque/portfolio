@@ -39,6 +39,19 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     locale TEXT, page TEXT, country TEXT, city TEXT,
     score REAL, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','read','archived')))`;
   await sql`CREATE INDEX IF NOT EXISTS messages_ts_idx ON messages (ts DESC)`;
+  // Rifaq.ai: saved chats ("sessions") per signed-in user, their messages, and a daily usage count.
+  await sql`CREATE TABLE IF NOT EXISTS ai_chats (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL DEFAULT 'New chat',
+    pinned BOOLEAN NOT NULL DEFAULT false, forked_from TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  await sql`CREATE INDEX IF NOT EXISTS ai_chats_owner_idx ON ai_chats (owner, updated_at DESC)`;
+  await sql`CREATE TABLE IF NOT EXISTS ai_messages (
+    id BIGSERIAL PRIMARY KEY, chat_id TEXT NOT NULL REFERENCES ai_chats(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user','assistant')), content TEXT NOT NULL,
+    attachments JSONB NOT NULL DEFAULT '[]'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  await sql`CREATE INDEX IF NOT EXISTS ai_messages_chat_idx ON ai_messages (chat_id, id)`;
+  await sql`CREATE TABLE IF NOT EXISTS ai_usage (
+    owner TEXT NOT NULL, day DATE NOT NULL, count INT NOT NULL DEFAULT 0, PRIMARY KEY (owner, day))`;
   // Extra details for spam handling (contact-form senders only; page visitors stay anonymous).
   await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS ip TEXT`;
   await sql`ALTER TABLE messages ADD COLUMN IF NOT EXISTS region TEXT`;
