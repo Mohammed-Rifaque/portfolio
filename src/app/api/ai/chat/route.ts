@@ -65,7 +65,7 @@ export const POST = safe(async function POST(req: NextRequest) {
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const files = parseAttachments(body.attachments);
   if (!files) return NextResponse.json({ error: "bad_files" }, { status: 400 });
-  if (!regenerate && !text && !files.length) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+  if (!regenerate && body.compare !== true && !text && !files.length) return NextResponse.json({ error: "bad_request" }, { status: 400 });
   if (text.length > MAX_TEXT) return NextResponse.json({ error: "too_long" }, { status: 400 });
   // Only models from the live list (presets, Gemini, and Groq/OpenRouter when their keys exist).
   const model = (await findModel(body.model)) ?? (await findModel("rifaq:balanced"))!;
@@ -153,9 +153,9 @@ export const POST = safe(async function POST(req: NextRequest) {
   const ctrl = new AbortController();
   const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(58_000)]);
   /** One attempt on one model. Groq and OpenRouter speak the OpenAI chat format. */
-  const attempt = async (m: ModelOption): Promise<Response | { failed: number }> => {
-    if (m.provider === "rifaq") return callGemini(m.web && web ? payload : noWeb, key, signal, [...MODELS[m.key.slice(6) as ModelKey].ids]);
-    if (m.provider === "gemini") return callGemini(m.web && web ? payload : noWeb, key, signal, [m.key.slice(7)]);
+  const attempt = async (m: ModelOption, useWeb: boolean): Promise<Response | { failed: number }> => {
+    if (m.provider === "rifaq") return callGemini(m.web && useWeb ? payload : noWeb, key, signal, [...MODELS[m.key.slice(6) as ModelKey].ids]);
+    if (m.provider === "gemini") return callGemini(m.web && useWeb ? payload : noWeb, key, signal, [m.key.slice(7)]);
     const pk = m.provider === "groq" ? process.env.GROQ_API_KEY : process.env.OPENROUTER_API_KEY;
     if (!pk) return { failed: 503 };
     const url = m.provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
@@ -188,12 +188,21 @@ export const POST = safe(async function POST(req: NextRequest) {
     .filter((m, i, arr): m is ModelOption => Boolean(m) && arr.findIndex((x) => x?.key === m!.key) === i);
   let upstream: Response | { failed: number } = { failed: 502 };
   let usedModel = model;
+  let webOff = false;
   try {
-    for (const m of chain) {
-      if (signal.aborted) break;
-      upstream = await attempt(m);
-      usedModel = m;
-      if (upstream instanceof Response) break;
+    // With web search first; if every model refuses (the free search quota runs out before the
+    // chat quota does), answer without it rather than not at all.
+    for (const useWeb of web ? [true, false] : [false]) {
+      for (const m of chain) {
+        if (signal.aborted) break;
+        upstream = await attempt(m, useWeb);
+        usedModel = m;
+        if (upstream instanceof Response) break;
+      }
+      if (upstream instanceof Response || signal.aborted) {
+        webOff = web && !useWeb;
+        break;
+      }
     }
   } catch {
     return new NextResponse(null, { status: 499 });
@@ -310,7 +319,7 @@ export const POST = safe(async function POST(req: NextRequest) {
         console.error("[ai] saving answer failed", err);
         saved = false;
       }
-      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched, remembered: facts.length }));
+      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched, remembered: facts.length, webOff }));
       if (!gone) controller.close();
     },
     cancel() {

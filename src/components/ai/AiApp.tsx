@@ -368,11 +368,12 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
         }
       }
       const [text, trailer] = all.split(END);
-      let meta: { status?: string; assistantId?: string; saved?: boolean; remembered?: number } = {};
+      let meta: { status?: string; assistantId?: string; saved?: boolean; remembered?: number; webOff?: boolean } = {};
       try {
         meta = trailer ? JSON.parse(trailer) : {};
       } catch {}
       update((m) => ({ ...m, content: stripMemory(text), pending: false, id: meta.assistantId || undefined, status: meta.status }));
+      if (meta.webOff) setNotice("Web search is out of free quota right now, so this answer came from the model's own knowledge.");
       if (meta.remembered) setNotice("Saved to memory. You can review it in Settings.");
       // Voice mode: read the answer aloud, then listen again.
       if (voiceRef.current && meta.status === "ok") speak({ key: aKey, role: "assistant", content: stripMemory(text), attachments: [] }, () => voiceRef.current && toggleMic(true));
