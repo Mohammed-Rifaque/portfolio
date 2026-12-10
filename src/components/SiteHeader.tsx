@@ -44,6 +44,8 @@ export async function SiteHeader({
         {t.skip}
       </a>
       <header className="sticky top-0 z-20 border-b border-line/70 bg-bg/80 backdrop-blur">
+        {/* Reading progress: a hairline along the header's bottom edge, driven by scroll in CSS (no JS). */}
+        <span aria-hidden="true" className="read-progress" />
         <nav
           aria-label={t.landmarks.main}
           className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6"

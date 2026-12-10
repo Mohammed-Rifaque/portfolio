@@ -607,9 +607,11 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       }
       wasFocus = focused;
       if (!focused) zoom.current = 1;
-      scale += ((focused ? 2.9 * zoom.current : 2.6) - scale) * 0.08;
+      // Full screen, the molecule is the tallest shape: show it a little smaller so it clears the edges.
+      const fit = 1 - 0.14 * Math.max(0, 1 - Math.abs(morph - 2));
+      scale += ((focused ? 2.9 * fit * zoom.current : 2.6) - scale) * 0.08;
       gl.uniform1f(U.scale, scale);
-      gl.uniform1f(U.zoom, Math.max(1, scale / 2.9));
+      gl.uniform1f(U.zoom, Math.max(1, scale / (2.9 * fit)));
       pointer.x += (pointer.tx - pointer.x) * 0.15;
       pointer.y += (pointer.ty - pointer.y) * 0.15;
       tilt.x += (tilt.tx - tilt.x) * 0.05;
@@ -646,8 +648,16 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       if (!(small && !focusRef.current && frame++ % 2)) draw(now);
       raf = requestAnimationFrame(loop);
     };
+    // The first frame draws at once; the animation loop waits until the page has finished loading
+    // and the browser is idle, so it doesn't compete with the page becoming interactive.
+    let idle = false;
+    const whenIdle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1));
+    const idleId = whenIdle(() => {
+      idle = true;
+      start();
+    }, { timeout: 1500 });
     const start = () => {
-      if (reduce || running || !onScreen || document.hidden) return;
+      if (reduce || running || !idle || !onScreen || document.hidden) return;
       running = true;
       raf = requestAnimationFrame(loop);
     };
@@ -657,8 +667,8 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     };
 
     resize();
+    draw(reduce ? 0 : start0);
     start();
-    if (reduce) draw(0);
 
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -713,6 +723,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
     }
     document.addEventListener("visibilitychange", onVis);
     return () => {
+      (window.cancelIdleCallback ?? window.clearTimeout)(idleId);
       stop();
       io.disconnect();
       ro.disconnect();

@@ -25,6 +25,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { ContactForm } from "@/components/ContactForm";
 import { Button } from "@/components/ui/button";
 import { CareerGlance } from "@/components/CareerGlance";
+import { TechTimeline } from "@/components/TechTimeline";
 import { ClassicHome } from "@/components/designs/ClassicHome";
 import type { Locale } from "@/lib/i18n";
 import { getForm } from "@/lib/forms";
@@ -56,8 +57,18 @@ function Section({
         </p>
       </div>
       <div className="min-w-0">
-        <h2 id={`${id}-title`} data-reveal className="font-display max-w-2xl text-3xl font-medium leading-tight tracking-tight sm:text-[2.6rem]">
-          {title}
+        {/* Each word rises from behind its own mask, one after another, like the hero name. */}
+        <h2 id={`${id}-title`} data-reveal className="words-rise font-display max-w-2xl text-3xl font-medium leading-tight tracking-tight sm:text-[2.6rem]">
+          {title.split(" ").map((word, i, all) => (
+            <Fragment key={i}>
+              <span className="word-mask">
+                <span className="word-in" style={{ "--i": i } as React.CSSProperties}>
+                  {word}
+                </span>
+              </span>
+              {i < all.length - 1 ? " " : ""}
+            </Fragment>
+          ))}
         </h2>
         <div className="mt-10">{children}</div>
       </div>
@@ -310,7 +321,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             <p data-reveal className="max-w-2xl text-lg leading-relaxed text-muted sm:text-xl sm:leading-relaxed">
               {profile.about}
             </p>
-            <figure data-reveal className="w-40 sm:order-last sm:w-full">
+            <figure data-reveal className="photo-wipe w-40 sm:order-last sm:w-full">
               <div className="relative aspect-[4/5] overflow-hidden rounded-sm bg-surface">
                 {profile.photoUrl ? (
                   <ShimmerImage src={profile.photoUrl} alt={profile.name} fill sizes="(min-width: 1024px) 224px, 192px" className="object-cover" />
@@ -385,7 +396,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 >
                   <span
                     aria-hidden="true"
-                    className={`timeline-badge absolute start-0 grid h-10 w-10 place-items-center overflow-hidden rounded-full border text-[0.7rem] font-semibold tracking-wide transition-colors duration-300 ${idx === 0 ? "top-0" : "top-8"} ${current ? "is-current border-accent bg-accent text-bg" : "border-line bg-surface text-muted group-hover:border-accent group-hover:text-accent"}`}
+                    className={`timeline-badge badge-pop absolute start-0 grid h-10 w-10 place-items-center overflow-hidden rounded-full border text-[0.7rem] font-semibold tracking-wide transition-colors duration-300 ${idx === 0 ? "top-0" : "top-8"} ${current ? "is-current border-accent bg-accent text-bg" : "border-line bg-surface text-muted group-hover:border-accent group-hover:text-accent"}`}
                   >
                     {x.logoUrl ? (
                       <Image src={x.logoUrl} alt="" width={40} height={40} className="h-full w-full rounded-full bg-white object-contain p-1.5" />
@@ -416,17 +427,17 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                       </p>
                     )}
                     <ul className="mt-4 max-w-2xl space-y-2 leading-relaxed text-muted">
-                      {x.highlights.map((h) => (
-                        <li key={h} className="flex gap-3">
-                          <span aria-hidden="true" className="mt-[0.7em] h-px w-3 shrink-0 bg-accent" />
-                          <span>{h}</span>
+                      {x.highlights.map((h, i) => (
+                        <li key={h} style={{ "--i": i } as React.CSSProperties} className="bullet-in flex gap-3">
+                          <span aria-hidden="true" className="bullet-dash mt-[0.7em] h-px w-3 shrink-0 bg-accent" />
+                          <span className="bullet-text">{h}</span>
                         </li>
                       ))}
                     </ul>
                     {x.technologies.length > 0 && (
                       <ul aria-label={t.stack} dir="ltr" className="mt-5 flex flex-wrap gap-1.5 rtl:justify-end">
-                        {x.technologies.map((tech) => (
-                          <li key={tech} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition-colors duration-300 group-hover:border-accent/40">
+                        {x.technologies.map((tech, i) => (
+                          <li key={tech} style={{ "--i": i + x.highlights.length } as React.CSSProperties} className="chip-in inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition-colors duration-300 group-hover:border-accent/40">
                             <TechIcon name={tech} className="h-3 w-3" />
                             {tech}
                           </li>
@@ -526,8 +537,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   {g.name}
                 </h3>
                 <ul className="mt-3 flex flex-wrap gap-1.5" dir="ltr">
-                  {g.skills.map((sk) => (
-                    <li key={sk} className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-muted transition-colors hover:border-accent hover:text-text">
+                  {g.skills.map((sk, i) => (
+                    <li key={sk} style={{ "--i": i } as React.CSSProperties} className="chip-in inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-muted transition-colors hover:border-accent hover:text-text">
                       <TechIcon name={sk} />
                       {sk}
                     </li>
@@ -536,28 +547,36 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               </div>
             ))}
           </div>
+          <TechTimeline
+            title={t.glance.techTitle}
+            hint={t.glance.techHint}
+            yrs={t.glance.yrs}
+            locale={LOCALE_INFO[locale].intl}
+            rtl={LOCALE_INFO[locale].dir === "rtl"}
+            jobs={experiences.map((x) => ({ company: x.company, role: x.role, start: x.startDate, end: x.endDate, technologies: x.technologies }))}
+          />
         </Section>
 
         <Section id="contact" n={5} kicker={t.contact.kicker} title={t.contact.title}>
           <p data-reveal className="max-w-xl text-lg leading-relaxed text-muted">{t.contact.text}</p>
           <div data-reveal className="mt-8 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <a href={`mailto:${profile.email}`} data-track="contact_click" data-track-method="email" className="flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent min-w-0">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+            <a href={`mailto:${profile.email}`} data-track="contact_click" data-track-method="email" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent min-w-0">
+              <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                 <MailIcon />
               </span>
               <span className="min-w-0 break-all text-[0.9375rem]" dir="ltr">{profile.email}</span>
             </a>
             {profile.linkedin && (
-              <a href={profile.linkedin} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="linkedin" className="flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+              <a href={profile.linkedin} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="linkedin" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+                <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                   <LinkedInIcon />
                 </span>
                 LinkedIn
               </a>
             )}
             {profile.github && (
-              <a href={profile.github} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="github" className="flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+              <a href={profile.github} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="github" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+                <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                   <GitHubIcon />
                 </span>
                 GitHub

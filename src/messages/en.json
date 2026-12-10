@@ -202,6 +202,9 @@
     "years": "Years building for the web",
     "companies": "Companies",
     "projects": "Projects shipped",
-    "tech": "Technologies"
+    "tech": "Technologies",
+    "techTitle": "Technologies over time",
+    "techHint": "Hover a row to see where each was used.",
+    "yrs": "yrs"
   }
 }

@@ -15,7 +15,7 @@ import { getContent, themeCss } from "@/lib/content";
 import { LOCALE_INFO, LOCALES, dir, isLocale, ui } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { OfflineSupport } from "@/components/OfflineSupport";
-import { ChatWidget } from "@/components/ChatWidget";
+import { ChatWidgetLazy as ChatWidget } from "@/components/ChatWidgetLazy";
 import { Toaster } from "@/components/Toaster";
 import "../globals.css";
 

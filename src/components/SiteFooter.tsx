@@ -55,7 +55,8 @@ export async function SiteFooter({
         </div>
         <nav aria-label={t.landmarks.footer}>
           <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-            {sections.map((id) => (
+            {/* A page with the same name as a section (e.g. "About") replaces it, so two links never share a label. */}
+            {sections.filter((id) => !pages.some((p) => (p.menuLabel || p.title) === t.nav[id])).map((id) => (
               <li key={id}>
                 <Link
                   href={`${base}#${id}`}

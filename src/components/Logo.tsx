@@ -33,9 +33,6 @@ export function Logo({ name }: { name: string }) {
   return (
     <span className="group inline-flex items-center gap-2" title={name}>
       <Monogram className="h-8 w-10 shrink-0" />
-      <span className="font-display text-lg font-semibold tracking-tight max-sm:hidden">
-        Rifaq<span className="text-accent">.</span>
-      </span>
     </span>
   );
 }

@@ -226,6 +226,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     listen: "सुनें",
     stopListen: "रोकें",
     mic: "आवाज़ से पूछें",
+    voiceLang: "वॉइस इनपुट की भाषा",
     listening: "सुन रहा हूँ… रोकने के लिए टैप करें",
     speaking: "बोल रहा है…",
     expand: "फ़ुल स्क्रीन",
@@ -264,6 +265,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     listen: "سنیں",
     stopListen: "روکیں",
     mic: "آواز سے پوچھیں",
+    voiceLang: "آواز سے پوچھنے کی زبان",
     listening: "سن رہا ہوں… روکنے کے لیے ٹیپ کریں",
     speaking: "بول رہا ہے…",
     expand: "فل اسکرین",
@@ -302,6 +304,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     listen: "கேள்",
     stopListen: "நிறுத்து",
     mic: "குரலில் கேளுங்கள்",
+    voiceLang: "குரல் உள்ளீட்டு மொழி",
     listening: "கேட்கிறேன்… நிறுத்த தட்டவும்",
     speaking: "பேசுகிறது…",
     expand: "முழுத் திரை",
@@ -340,6 +343,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     listen: "കേൾക്കുക",
     stopListen: "നിർത്തുക",
     mic: "ശബ്ദത്തിൽ ചോദിക്കൂ",
+    voiceLang: "ശബ്ദ ഇൻപുട്ട് ഭാഷ",
     listening: "കേൾക്കുന്നു… നിർത്താൻ ടാപ്പ് ചെയ്യുക",
     speaking: "സംസാരിക്കുന്നു…",
     expand: "പൂർണ്ണ സ്ക്രീൻ",
@@ -378,6 +382,7 @@ const MORE: Record<"hi" | "ur" | "ta" | "ml" | "kn", Partial<ChatText>> = {
     listen: "ಕೇಳಿ",
     stopListen: "ನಿಲ್ಲಿಸಿ",
     mic: "ಧ್ವನಿಯಲ್ಲಿ ಕೇಳಿ",
+    voiceLang: "ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಭಾಷೆ",
     listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ… ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
     speaking: "ಮಾತನಾಡುತ್ತಿದೆ…",
     expand: "ಪೂರ್ಣ ಪರದೆ",
@@ -509,9 +514,35 @@ const forSpeech = (s: string) =>
     .replace(/https?:\/\/\S+/g, "")
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "")
     .replace(/^[-*•]\s+/gm, "")
+    // Sums read naturally: the voice says "times" / "divided by" for × and ÷ in its own language.
+    .replace(/(\d)\s*\*\s*(?=[\d(])/g, "$1 × ")
+    .replace(/(\d)\s*\/\s*(?=[\d(])/g, "$1 ÷ ")
+    .replace(/\s·\s/g, ", ")
     .replace(/[*_#`]/g, "")
     .replace(/\p{Extended_Pictographic}/gu, "")
     .trim();
+
+/**
+ * The most natural installed voice for a language: premium/enhanced/neural/Google voices first,
+ * then the exact region (en-IN on an Indian browser, en-GB in the UK…), then on-device voices.
+ */
+function pickVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | undefined {
+  const region = (typeof navigator !== "undefined" ? navigator.language : "").toLowerCase();
+  const score = (v: SpeechSynthesisVoice) => {
+    const name = v.name.toLowerCase();
+    let n = 0;
+    if (/premium|enhanced|natural|neural|wavenet|studio/.test(name)) n += 8;
+    if (/google|microsoft .* online/.test(name)) n += 4;
+    if (v.lang.toLowerCase() === region) n += 2;
+    if (v.localService) n += 1;
+    // Novelty and whisper voices on macOS sound like a toy.
+    if (/bad news|bells|boing|bubbles|cellos|wobble|zarvox|whisper|trinoids|organ|jester|superstar|albert|bahh|grandma|grandpa|junior|ralph|fred|kathy/.test(name)) n -= 20;
+    return n;
+  };
+  return voices
+    .filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang))
+    .sort((a, b) => score(b) - score(a))[0];
+}
 
 /** Chrome silently stops utterances longer than ~15 s, so speak sentence-sized chunks. */
 const speechChunks = (s: string) =>
@@ -880,10 +911,7 @@ export function ChatWidget({
     const say = () => {
       const lang = replyLang(text, locale);
       const voices = speechSynthesis.getVoices();
-      const v =
-        voices.find(
-          (x) => x.lang.toLowerCase().startsWith(lang) && x.localService,
-        ) ?? voices.find((x) => x.lang.toLowerCase().startsWith(lang));
+      const v = pickVoice(voices, lang);
       // No voice installed for this language (e.g. Malayalam or Urdu on many Macs): an English
       // voice would read it as gibberish, so say so instead.
       if (!v && lang !== "en") {
@@ -897,6 +925,7 @@ export function ChatWidget({
         const u = new SpeechSynthesisUtterance(part);
         u.lang = v?.lang ?? lang;
         if (v) u.voice = v;
+        u.rate = 1.03; // a touch brisker than default reads as more conversational
         if (i === 0) u.onstart = () => setSpeaking(true);
         if (i === parts.length - 1) u.onend = () => {
           setSpeaking(false);
@@ -1284,17 +1313,19 @@ export function ChatWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pulse only touches refs
   }, [speaking]);
 
+  // Small avatars use a 2x-sized copy (photo-sm) instead of downloading the large one.
+  const photo = (size: number) => (size <= 56 ? photoUrl.replace(/\.webp$/, "-sm.webp") : photoUrl);
   const avatar = (size: number, cls: string, talk = false) =>
     photoUrl ? (
       talk ? (
         <span className={`relative block overflow-hidden rounded-full ${cls}`}>
-          <img src={photoUrl} alt="" width={size} height={size} className="h-full w-full object-cover" />
+          <img src={photo(size)} alt="" width={size} height={size} className="h-full w-full object-cover" />
           {/* Voice glow: a soft light that brightens with the voice level (--level). */}
           <span aria-hidden="true" className="avatar-glow" />
         </span>
       ) : (
         <img
-          src={photoUrl}
+          src={photo(size)}
           alt=""
           width={size}
           height={size}

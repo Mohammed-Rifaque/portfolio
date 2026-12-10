@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Close, Menu } from "@carbon/icons-react";
 
 type Item = { href: string; label: string; section?: string };
@@ -17,6 +17,9 @@ export function SectionNav({ items, menuLabel, closeLabel }: { items: Item[]; me
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  // One underline that slides from link to link as the active section changes.
+  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
 
   // Scroll spy: the active section is the last one whose top has passed the upper third of the screen.
   useEffect(() => {
@@ -73,9 +76,26 @@ export function SectionNav({ items, menuLabel, closeLabel }: { items: Item[]; me
 
   const isActive = (i: Item) => Boolean(i.section) && i.section === active;
 
+  useLayoutEffect(() => {
+    const measure = () => {
+      const a = listRef.current?.querySelector<HTMLElement>('a[aria-current]');
+      setBar(a ? { x: a.offsetLeft, w: a.offsetWidth } : null);
+    };
+    measure();
+    // Web fonts can change link widths after first paint.
+    document.fonts?.ready.then(measure);
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [active]);
+
   return (
     <>
-      <ul className="hidden items-center gap-0.5 md:flex">
+      <ul ref={listRef} className="relative hidden items-center gap-0.5 md:flex">
+        <li
+          aria-hidden="true"
+          className="nav-bar"
+          style={{ transform: `translateX(${bar?.x ?? 0}px)`, width: bar?.w ?? 0, opacity: bar ? 1 : 0 }}
+        />
         {items.map((i) => (
           <li key={i.href}>
             <Link

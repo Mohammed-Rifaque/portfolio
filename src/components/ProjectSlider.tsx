@@ -79,8 +79,11 @@ export function ProjectSlider({
                 e.stopPropagation();
                 setI(n);
               }}
-              className={`h-2 rounded-full transition-all ${n === i ? "w-6 bg-white" : "w-2 bg-white/50 hover:bg-white/80"}`}
-            />
+              // The dot stays small; the button around it is a comfortable 24px tap target.
+              className="group/dot grid h-6 place-items-center px-0.5"
+            >
+              <span className={`block h-2 rounded-full transition-all ${n === i ? "w-6 bg-white" : "w-2 bg-white/50 group-hover/dot:bg-white/80"}`} />
+            </button>
           ))}
         </div>
       )}
