@@ -1,6 +1,6 @@
 "use client";
 
-import { Application, Checkmark, Code, Copy, Image as ImageIcon, PlayFilledAlt } from "@carbon/icons-react";
+import { Application, Checkmark, Code, Copy, Image as ImageIcon, PlayFilledAlt, Save } from "@carbon/icons-react";
 import { memo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -59,7 +59,31 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
   );
 }
 
-function CodeBlock({ lang, text, onRun }: { lang: string; text: string; onRun?: (a: Artifact) => void }) {
+/** Asks before writing: "Save" becomes "Overwrite src/x.ts?" until confirmed. */
+function SaveButton({ path, text, onSave }: { path: string; text: string; onSave: (path: string, code: string) => Promise<string> }) {
+  const [state, setState] = useState<"idle" | "confirm" | "saving" | "saved" | string>("idle");
+  return (
+    <button
+      type="button"
+      className="ai-chip ai-chip-accent"
+      title={`Write this block to ${path} in your open folder`}
+      disabled={state === "saving"}
+      onBlur={() => state === "confirm" && setState("idle")}
+      onClick={async () => {
+        if (state !== "confirm") return setState("confirm");
+        setState("saving");
+        const err = await onSave(path, text);
+        setState(err || "saved");
+        setTimeout(() => setState("idle"), err ? 5000 : 1800);
+      }}
+    >
+      {state === "saved" ? <Checkmark className="h-3 w-3" aria-hidden="true" /> : <Save className="h-3 w-3" aria-hidden="true" />}
+      {state === "idle" ? "Save to folder" : state === "confirm" ? `Write ${path}?` : state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state}
+    </button>
+  );
+}
+
+function CodeBlock({ lang, text, path, onRun, onSave }: { lang: string; text: string; path?: string; onRun?: (a: Artifact) => void; onSave?: (path: string, code: string) => Promise<string> }) {
   // JSX in a block tagged js/ts still needs the React runner.
   const looksReact = /from\s+['"]react['"]|<\/?[A-Z][\w.]*[\s/>]|React\.createElement/.test(text);
   const base = RUNNABLE[lang.toLowerCase()] ?? (/^(ts|typescript)$/i.test(lang) && looksReact ? "react" : undefined);
@@ -67,13 +91,14 @@ function CodeBlock({ lang, text, onRun }: { lang: string; text: string; onRun?: 
   return (
     <div className="ai-code">
       <div className="ai-code-bar">
-        <span>{lang || "code"}</span>
+        <span>{path ? `${path}` : lang || "code"}</span>
         <span className="flex gap-1">
           {run && onRun && (
             <button type="button" className="ai-chip ai-chip-accent" onClick={() => onRun({ key: `run:${text.length}:${text.slice(0, 40)}`, title: `Playground (${lang})`, type: run, code: text, done: true })}>
               <PlayFilledAlt className="h-3 w-3" aria-hidden="true" /> Run
             </button>
           )}
+          {path && onSave && <SaveButton path={path} text={text} onSave={onSave} />}
           <CopyButton text={text} />
         </span>
       </div>
@@ -108,7 +133,9 @@ export const AiMarkdown = memo(function AiMarkdown({
   msgKey,
   onOpenArtifact,
   activeKey,
+  onSaveFile,
 }: {
+  onSaveFile?: (path: string, code: string) => Promise<string>;
   text: string;
   msgKey: string;
   onOpenArtifact: (a: Artifact) => void;
@@ -121,7 +148,7 @@ export const AiMarkdown = memo(function AiMarkdown({
         remarkPlugins={[remarkGfm]}
         components={{
           pre: ({ children }) => <>{children}</>,
-          code: ({ className, children }) => {
+          code: ({ className, children, node }) => {
             const raw = String(children ?? "");
             const lang = /language-([\w+#-]+)/.exec(className || "")?.[1] ?? "";
             if (!lang && !raw.includes("\n")) return <code className="ai-inline">{children}</code>;
@@ -129,7 +156,10 @@ export const AiMarkdown = memo(function AiMarkdown({
               const a = artifacts[Number(raw.trim())];
               return a ? <ArtifactCard a={a} onOpen={onOpenArtifact} active={activeKey === a.key} /> : null;
             }
-            return <CodeBlock lang={lang} text={raw.replace(/\n$/, "")} onRun={onOpenArtifact} />;
+            // A block that names its file (```ts path=src/x.ts) can be saved into the open folder.
+            const meta = String((node?.data as { meta?: unknown } | undefined)?.meta ?? "");
+            const path = /(?:^|\s)path=["']?([^\s"']+)/.exec(meta)?.[1];
+            return <CodeBlock lang={lang} path={path} text={raw.replace(/\n$/, "")} onRun={onOpenArtifact} onSave={onSaveFile} />;
           },
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noopener noreferrer">

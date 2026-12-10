@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, ArrowUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
+import { Add, ArrowUp, Folder, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { AiMark } from "@/components/Logo";
 import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
 import { ArtifactPanel } from "./ArtifactPanel";
 import { AiSettings, type Project } from "./AiSettings";
+import { folderContext, folderSupported, openFolder, saveToFolder, type CodeFolder } from "@/lib/aiFolder";
 import { AI_LANGS, aiT, isAiLang, type AiKey, type AiLang } from "@/lib/aiI18n";
 
 type StoredFile = { name: string; type: string; size: number; text?: string; data?: string };
@@ -99,6 +100,9 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
   const [mode, setMode] = useState<"chat" | "research" | "image">("chat");
   const [voiceMode, setVoiceMode] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [folder, setFolder] = useState<CodeFolder | null>(null);
+  const [canFolder, setCanFolder] = useState(false);
+  const onSaveFile = useCallback((path: string, code: string) => (folder ? saveToFolder(folder, path, code) : Promise.resolve("Open the folder again first.")), [folder]);
   const [compare, setCompare] = useState<{ key: string; model: string; text: string; busy: boolean } | null>(null);
   const voiceRef = useRef(false);
   const loadProjects = useCallback(async () => {
@@ -252,6 +256,11 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [newChat]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capability, known only after mount
+    setCanFolder(folderSupported());
+  }, []);
 
   // Inside the Rifaq.ai browser extension's side panel: a page or selection it sends arrives as an
   // attachment the user can see and remove before sending.
@@ -503,10 +512,24 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  function submit() {
+  async function pickFolder() {
+    if (folder) return setFolder(null);
+    const f = await openFolder();
+    if (!f) return;
+    setFolder(f);
+    setNotice(`Folder "${f.name}" is open: ${f.files.length} text files${f.skipped ? `, ${f.skipped} left out (binary, large or secret files)` : ""}. The files most relevant to each question are attached to it; .env and key files are never read.`);
+  }
+
+  async function submit() {
     const text = input.trim();
     if ((!text && !files.length) || busy) return;
-    send({ text, files });
+    let all = files;
+    // With a code folder open, the file list and the most relevant files go along as one attachment.
+    if (folder && mode !== "image" && text && files.length < 5) {
+      const ctx = await folderContext(folder, text).catch(() => null);
+      if (ctx) all = [...files, { name: `${folder.name} (${ctx.picked.length} files).txt`, type: "text/plain", size: ctx.text.length, text: ctx.text }];
+    }
+    send({ text, files: all });
     setInput("");
     setFiles([]);
     if (inputRef.current) inputRef.current.style.height = "";
@@ -1052,6 +1075,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                           text={m.content}
                           msgKey={m.key}
                           activeKey={active?.key}
+                          onSaveFile={folder ? onSaveFile : undefined}
                           onOpenArtifact={(a) => {
                             if (a.key.startsWith("run:")) {
                               setActiveKey(null);
@@ -1219,6 +1243,11 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                 >
                   <Globe className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">{t("web")}</span>
                 </button>
+                {canFolder && (
+                  <button type="button" className={`ai-icon-btn ${folder ? "is-on" : ""}`} aria-pressed={Boolean(folder)} title={folder ? `Close the folder "${folder.name}"` : "Open a code folder from your computer and ask about it"} onClick={pickFolder}>
+                    <Folder className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden max-w-24 truncate text-xs xl:inline">{folder ? folder.name : "Folder"}</span>
+                  </button>
+                )}
                 <button type="button" className={`ai-icon-btn ${mode === "research" ? "is-on" : ""}`} aria-pressed={mode === "research"} disabled={!current?.web} title="Deep research: searches the web from several angles and writes a report" onClick={() => setMode((m) => (m === "research" ? "chat" : "research"))}>
                   <Search className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Research</span>
                 </button>
