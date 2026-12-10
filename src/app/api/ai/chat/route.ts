@@ -2,6 +2,7 @@ import { AI_LANGS } from "@/lib/aiI18n";
 import { NextResponse, type NextRequest } from "next/server";
 import { aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
 import { findModel, listModels, type ModelOption } from "@/lib/aiModels";
+import { buildToolset, planAndRun, runTool, toolContext, type ConnectorRow, type ToolCall } from "@/lib/aiTools";
 import { db } from "@/lib/db";
 import { callGemini, sameOrigin } from "@/lib/gemini";
 
@@ -100,7 +101,7 @@ export const POST = safe(async function POST(req: NextRequest) {
   }
   // Standing instructions, memory and the chat's project shape every answer.
   const [profile, project] = await Promise.all([
-    sql`SELECT instructions, memory FROM ai_profile WHERE owner = ${user.email}`,
+    sql`SELECT instructions, memory, plugins FROM ai_profile WHERE owner = ${user.email}`,
     sql`SELECT p.name, p.instructions FROM ai_projects p JOIN ai_chats c ON c.project_id = p.id WHERE c.id = ${chatId} AND p.owner = ${user.email}`,
   ]);
   const ctx = {
@@ -108,7 +109,20 @@ export const POST = safe(async function POST(req: NextRequest) {
     memory: String(profile[0]?.memory ?? ""),
     project: project[0] ? { name: String(project[0].name), instructions: String(project[0].instructions) } : null,
     research,
+    tools: false,
   };
+  // Built-in plugins the user switched on, plus their enabled MCP connectors.
+  const connectors = compare ? [] : await sql`SELECT id, name, url, token, enabled, allow_actions, tools FROM ai_connectors WHERE owner = ${user.email} AND enabled ORDER BY created_at`;
+  const toolset = compare ? [] : buildToolset(String(profile[0]?.plugins ?? "").split(",").filter(Boolean), connectors as ConnectorRow[]);
+  ctx.tools = toolset.length > 0;
+  // "Approve" on a pending action: the call is taken from the saved answer, not from the browser.
+  let approved: { fn: string; args: Record<string, unknown> } | null = null;
+  if (regenerate && body.approve != null) {
+    const last = await sql`SELECT tools FROM ai_messages WHERE chat_id = ${chatId} AND role = 'assistant' ORDER BY id DESC LIMIT 1`;
+    const call = ((last[0]?.tools ?? []) as ToolCall[])[Number(body.approve)];
+    if (!call?.pending || !call.fn) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    approved = { fn: call.fn, args: call.args ?? {} };
+  }
 
   // Edit: drop the edited message and everything after it, then send the new text in its place.
   const editFrom = /^\d+$/.test(String(body.editFrom ?? "")) ? String(body.editFrom) : null;
@@ -142,6 +156,32 @@ export const POST = safe(async function POST(req: NextRequest) {
     return { role: m.role === "assistant" ? "model" : "user", parts };
   });
 
+  // Tools run before the answer is written: an approved action as-is, otherwise a quick planning
+  // call picks what to run. Their output joins the last message as data for the answering model.
+  const toolStart = Date.now();
+  let toolCalls: ToolCall[] = [];
+  let toolsOff = false;
+  if (toolset.length) {
+    let context = "";
+    try {
+      if (approved) {
+        const tool = toolset.find((t) => t.fn === approved.fn);
+        if (!tool) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+        const r = await runTool(tool, approved.args, req.signal);
+        toolCalls = [r.call];
+        context = toolContext([`${tool.label} · ${tool.name}(${JSON.stringify(approved.args).slice(0, 400)}) was approved by the user, ran, and returned:\n${r.output}`]);
+      } else {
+        const r = await planAndRun(toolset, contents, key, req.signal);
+        toolCalls = r.calls;
+        context = r.context;
+        toolsOff = r.failed;
+      }
+    } catch {
+      return new NextResponse(null, { status: 499 });
+    }
+    if (context) contents[contents.length - 1].parts.push({ text: context });
+  }
+
   const payload: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: aiSystemPrompt(user, style, lang, ctx) }] },
     contents,
@@ -151,7 +191,7 @@ export const POST = safe(async function POST(req: NextRequest) {
   const noWeb = { ...payload, tools: undefined };
 
   const ctrl = new AbortController();
-  const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(58_000)]);
+  const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(Math.max(15_000, 58_000 - (Date.now() - toolStart)))]);
   /** One attempt on one model. Groq and OpenRouter speak the OpenAI chat format. */
   const attempt = async (m: ModelOption, useWeb: boolean): Promise<Response | { failed: number }> => {
     if (m.provider === "rifaq") return callGemini(m.web && useWeb ? payload : noWeb, key, signal, [...MODELS[m.key.slice(6) as ModelKey].ids]);
@@ -310,7 +350,8 @@ export const POST = safe(async function POST(req: NextRequest) {
         if (compare) {
           /* not saved */
         } else if (full.trim()) {
-          const ins = await sql`INSERT INTO ai_messages (chat_id, role, content, model) VALUES (${chatId}, 'assistant', ${full}, ${usedModel.label}) RETURNING id`;
+          const ins = await sql`INSERT INTO ai_messages (chat_id, role, content, model, tools)
+            VALUES (${chatId}, 'assistant', ${full}, ${usedModel.label}, ${toolCalls.length ? JSON.stringify(toolCalls) : null}) RETURNING id`;
           assistantId = String(ins[0].id);
         }
         if (!compare) await sql`UPDATE ai_chats SET updated_at = now() WHERE id = ${chatId}`;
@@ -319,7 +360,7 @@ export const POST = safe(async function POST(req: NextRequest) {
         console.error("[ai] saving answer failed", err);
         saved = false;
       }
-      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched, remembered: facts.length, webOff }));
+      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched, remembered: facts.length, webOff, tools: toolCalls, toolsOff }));
       if (!gone) controller.close();
     },
     cancel() {

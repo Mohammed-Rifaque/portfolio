@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, ArrowUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, PinFilled, StopFilledAlt } from "@carbon/icons-react";
+import { Add, ArrowUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +12,8 @@ import { AI_LANGS, aiT, isAiLang, type AiKey, type AiLang } from "@/lib/aiI18n";
 
 type StoredFile = { name: string; type: string; size: number; text?: string; data?: string };
 type PendingFile = StoredFile & { data?: string; preview?: string };
-type Msg = { key: string; id?: string; role: "user" | "assistant"; content: string; attachments: StoredFile[]; status?: string; pending?: boolean; model?: string };
+type Msg = { key: string; id?: string; role: "user" | "assistant"; content: string; attachments: StoredFile[]; status?: string; pending?: boolean; model?: string; tools?: ToolView[] };
+type ToolView = { label: string; tool: string; args: Record<string, unknown>; ok: boolean; pending?: boolean };
 type ChatRow = { id: string; title: string; pinned: boolean; updated_at: string; project_id?: string | null; share_id?: string | null };
 const stripMemory = (s: string) => s.replace(/\n?\[\[remember:[^\]\n]*(\]\])?/gi, "");
 type ModelOpt = { key: string; label: string; hint: string; group: string; vision: boolean; web: boolean };
@@ -190,7 +191,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
       }
       const j = await r.json();
       setChatId(id);
-      setMsgs(j.messages.map((m: { id: string; role: Msg["role"]; content: string; attachments: StoredFile[]; model?: string | null }) => ({ key: `m${m.id}`, id: m.id, role: m.role, content: m.content, attachments: m.attachments ?? [], model: m.model ?? undefined })));
+      setMsgs(j.messages.map((m: { id: string; role: Msg["role"]; content: string; attachments: StoredFile[]; model?: string | null; tools?: ToolView[] | null }) => ({ key: `m${m.id}`, id: m.id, role: m.role, content: m.content, attachments: m.attachments ?? [], model: m.model ?? undefined, tools: m.tools ?? undefined })));
       history.replaceState(null, "", `/ai?c=${id}`);
       stick.current = true;
     } finally {
@@ -252,12 +253,30 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     return () => removeEventListener("keydown", onKey);
   }, [newChat]);
 
+  // Inside the Rifaq.ai browser extension's side panel: a page or selection it sends arrives as an
+  // attachment the user can see and remove before sending.
+  useEffect(() => {
+    if (window.parent === window) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== window.parent || !e.origin.startsWith("chrome-extension://")) return;
+      const p = (e.data as { rifaqPage?: { title?: unknown; url?: unknown; text?: unknown } } | null)?.rifaqPage;
+      if (!p || typeof p.text !== "string" || !p.text.trim()) return;
+      const title = String(p.title ?? "Page").slice(0, 80);
+      const text = `${title}\n${String(p.url ?? "").slice(0, 500)}\n\n${p.text}`.slice(0, 150_000);
+      setFiles((f) => (f.length >= 5 ? f : [...f, { name: `${title.replace(/[\\/:*?"<>|]/g, " ").trim() || "page"}.txt`, type: "text/plain", size: text.length, text }]));
+      inputRef.current?.focus();
+    };
+    addEventListener("message", onMsg);
+    window.parent.postMessage({ rifaqReady: true }, "*");
+    return () => removeEventListener("message", onMsg);
+  }, []);
+
   // Every artifact in the conversation (latest last), and the one open in the panel.
   const artifacts = useMemo(() => msgs.filter((m) => m.role === "assistant").flatMap((m) => splitArtifacts(m.content, m.key).artifacts), [msgs]);
   const active = (activeKey && artifacts.find((a) => a.key === activeKey)) || runArtifact;
   const versions = active ? artifacts.filter((a) => a.title === active.title && a.type === active.type) : [];
 
-  async function send(opts: { text: string; files: PendingFile[]; editFrom?: string; regenerate?: boolean }) {
+  async function send(opts: { text: string; files: PendingFile[]; editFrom?: string; regenerate?: boolean; approve?: number }) {
     if (busy) return;
     setCompare(null);
     setNotice(null);
@@ -308,6 +327,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
           projectId: projectId || undefined,
           editFrom: opts.editFrom,
           regenerate: opts.regenerate,
+          approve: opts.approve,
         }),
         signal: ctrl.signal,
       });
@@ -368,11 +388,12 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
         }
       }
       const [text, trailer] = all.split(END);
-      let meta: { status?: string; assistantId?: string; saved?: boolean; remembered?: number; webOff?: boolean } = {};
+      let meta: { status?: string; assistantId?: string; saved?: boolean; remembered?: number; webOff?: boolean; tools?: ToolView[]; toolsOff?: boolean } = {};
       try {
         meta = trailer ? JSON.parse(trailer) : {};
       } catch {}
-      update((m) => ({ ...m, content: stripMemory(text), pending: false, id: meta.assistantId || undefined, status: meta.status }));
+      update((m) => ({ ...m, content: stripMemory(text), pending: false, id: meta.assistantId || undefined, status: meta.status, tools: meta.tools?.length ? meta.tools : undefined }));
+      if (meta.toolsOff) setNotice("Your plugins and connectors couldn't be used for this answer (the tool step was busy), so it came without them.");
       if (meta.webOff) setNotice("Web search is out of free quota right now, so this answer came from the model's own knowledge.");
       if (meta.remembered) setNotice("Saved to memory. You can review it in Settings.");
       // Voice mode: read the answer aloud, then listen again.
@@ -1002,6 +1023,31 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                             </a>
                           ) : null,
                         )}
+                        {m.tools?.length ? (
+                          <div className="mb-2 flex flex-wrap gap-1.5">
+                            {m.tools.map((c, i) =>
+                              c.pending ? (
+                                <div key={i} className="w-full rounded-xl border border-line bg-surface p-3 text-sm">
+                                  <p className="font-medium">
+                                    {c.label} wants to run <code>{c.tool}</code>
+                                  </p>
+                                  <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-xs text-muted">{JSON.stringify(c.args, null, 2)}</pre>
+                                  {isLast && !busy && m.id && (
+                                    <button type="button" className="mt-2 rounded-full bg-accent px-3 py-1 text-xs font-medium text-bg" onClick={() => send({ text: "", files: [], regenerate: true, approve: i })}>
+                                      Approve and run
+                                    </button>
+                                  )}
+                                </div>
+                              ) : (
+                                <span key={i} className="ai-chip" title={JSON.stringify(c.args)}>
+                                  <Plug className="h-3.5 w-3.5" aria-hidden="true" />
+                                  {c.label} · {c.tool}
+                                  {c.ok ? "" : " (failed)"}
+                                </span>
+                              ),
+                            )}
+                          </div>
+                        ) : null}
                         <AiMarkdown
                           text={m.content}
                           msgKey={m.key}

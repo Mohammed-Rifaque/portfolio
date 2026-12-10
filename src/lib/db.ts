@@ -59,6 +59,15 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   await sql`CREATE TABLE IF NOT EXISTS ai_profile (
     owner TEXT PRIMARY KEY, instructions TEXT NOT NULL DEFAULT '', memory TEXT NOT NULL DEFAULT '')`;
+  // Rifaq.ai tools: enabled built-in plugins, the user's MCP connectors (token sealed), and the
+  // tool calls behind each answer.
+  await sql`ALTER TABLE ai_profile ADD COLUMN IF NOT EXISTS plugins TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE ai_messages ADD COLUMN IF NOT EXISTS tools JSONB`;
+  await sql`CREATE TABLE IF NOT EXISTS ai_connectors (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL DEFAULT '',
+    enabled BOOLEAN NOT NULL DEFAULT true, allow_actions BOOLEAN NOT NULL DEFAULT false,
+    tools JSONB NOT NULL DEFAULT '[]'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  await sql`CREATE INDEX IF NOT EXISTS ai_connectors_owner_idx ON ai_connectors (owner)`;
   await sql`CREATE TABLE IF NOT EXISTS ai_usage (
     owner TEXT NOT NULL, day DATE NOT NULL, count INT NOT NULL DEFAULT 0, PRIMARY KEY (owner, day))`;
   // Extra details for spam handling (contact-form senders only; page visitors stay anonymous).

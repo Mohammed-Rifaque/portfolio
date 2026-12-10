@@ -2,13 +2,14 @@
 
 import { Close, TrashCan } from "@carbon/icons-react";
 import { useEffect, useState } from "react";
+import { AiConnectors } from "./AiConnectors";
 
 export type Project = { id: string; name: string; instructions: string };
 const json = { "content-type": "application/json" };
 
 /** Personalisation (standing instructions, memory) and projects, in one dialog. */
 export function AiSettings({ projects, onProjects, onClose }: { projects: Project[]; onProjects: () => void; onClose: () => void }) {
-  const [tab, setTab] = useState<"you" | "projects">("you");
+  const [tab, setTab] = useState<"you" | "projects" | "connectors">("you");
   const [instructions, setInstructions] = useState("");
   const [memory, setMemory] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -48,9 +49,9 @@ export function AiSettings({ projects, onProjects, onClose }: { projects: Projec
       <div className="flex max-h-[90dvh] w-full max-w-xl flex-col rounded-2xl border border-line bg-surface shadow-2xl">
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <div className="flex gap-1 rounded-full border border-line p-0.5 text-sm">
-            {(["you", "projects"] as const).map((k) => (
+            {(["you", "projects", "connectors"] as const).map((k) => (
               <button key={k} type="button" onClick={() => (setTab(k), setNote(""))} className={`rounded-full px-3 py-1 ${tab === k ? "bg-accent text-bg" : "text-muted"}`}>
-                {k === "you" ? "Personalise" : "Projects"}
+                {k === "you" ? "Personalise" : k === "projects" ? "Projects" : "Connectors"}
               </button>
             ))}
           </div>
@@ -83,6 +84,8 @@ export function AiSettings({ projects, onProjects, onClose }: { projects: Projec
                 </button>
               </div>
             </>
+          ) : tab === "connectors" ? (
+            <AiConnectors onNote={setNote} />
           ) : (
             <>
               <p className="text-xs text-muted">A project is a folder of chats with its own instructions, for example one per client, course or codebase. Pick a project in the sidebar and new chats start inside it.</p>
