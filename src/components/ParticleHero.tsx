@@ -438,6 +438,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
   // The box holding the canvas, and where it was just before opening / closing, so the change can
   // glide (FLIP) instead of jumping between the hero and full screen.
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const flipFrom = useRef<DOMRect | null>(null);
   // Legend filter in the molecule stage: 1 = highlight the React ideas, 2 = the JavaScript ones.
   const [only, setOnly] = useState<0 | 1 | 2>(0);
@@ -725,6 +726,24 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       document.removeEventListener("visibilitychange", onVis);
     };
   }, []);
+
+  // Open full screen, the scene fills exactly the space above the caption card, so on a short laptop
+  // screen the card never covers the shape. Runs before the open animation measures the box.
+  useLayoutEffect(() => {
+    const box = boxRef.current, panel = panelRef.current;
+    if (!focus || !box || !panel) {
+      if (box) box.style.bottom = "";
+      return;
+    }
+    // The card's wrapper has padding above the card; let the scene use most of it.
+    const fit = () => {
+      box.style.bottom = `${Math.max(0, panel.offsetHeight - parseFloat(getComputedStyle(panel).paddingTop) + 8)}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(panel);
+    return () => ro.disconnect();
+  }, [focus]);
 
   useLayoutEffect(() => {
     const from = flipFrom.current;
@@ -1019,7 +1038,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
               <Subtract aria-hidden="true" className="h-5 w-5" />
             </button>
           </div>
-          <div className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-2xl p-6 sm:p-10">
+          <div ref={panelRef} className="absolute inset-x-0 bottom-0 z-20 mx-auto max-w-2xl p-4 sm:p-6 [@media(min-height:860px)]:sm:p-10">
             <div className="rounded-2xl border border-line bg-surface/90 p-6 shadow-xl backdrop-blur sm:p-8">
               <p className="font-mono text-xs text-accent">
                 {String(stage + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
