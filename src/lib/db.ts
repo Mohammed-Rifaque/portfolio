@@ -51,6 +51,14 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     attachments JSONB NOT NULL DEFAULT '[]'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   await sql`CREATE INDEX IF NOT EXISTS ai_messages_chat_idx ON ai_messages (chat_id, id)`;
   await sql`ALTER TABLE ai_messages ADD COLUMN IF NOT EXISTS model TEXT`; // which model wrote an answer
+  // Rifaq.ai: public share links, projects (folders with their own instructions), and per-user memory.
+  await sql`ALTER TABLE ai_chats ADD COLUMN IF NOT EXISTS share_id TEXT UNIQUE`;
+  await sql`ALTER TABLE ai_chats ADD COLUMN IF NOT EXISTS project_id TEXT`;
+  await sql`CREATE TABLE IF NOT EXISTS ai_projects (
+    id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, instructions TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  await sql`CREATE TABLE IF NOT EXISTS ai_profile (
+    owner TEXT PRIMARY KEY, instructions TEXT NOT NULL DEFAULT '', memory TEXT NOT NULL DEFAULT '')`;
   await sql`CREATE TABLE IF NOT EXISTS ai_usage (
     owner TEXT NOT NULL, day DATE NOT NULL, count INT NOT NULL DEFAULT 0, PRIMARY KEY (owner, day))`;
   // Extra details for spam handling (contact-form senders only; page visitors stay anonymous).

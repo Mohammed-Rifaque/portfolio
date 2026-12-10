@@ -71,7 +71,9 @@ export const POST = safe(async function POST(req: NextRequest) {
   const model = (await findModel(body.model)) ?? (await findModel("rifaq:balanced"))!;
   const style = isStyle(body.style) ? body.style : "normal";
   const lang = AI_LANGS.find((l) => l.code === body.lang && l.code !== "en")?.name ?? "";
-  const web = body.web === true && model.web;
+  const research = body.research === true;
+  const web = (body.web === true || research) && model.web;
+  const compare = body.compare === true;
 
 
   // Daily allowance.
@@ -86,18 +88,36 @@ export const POST = safe(async function POST(req: NextRequest) {
     const own = await sql`SELECT id FROM ai_chats WHERE id = ${chatId} AND owner = ${user.email}`;
     if (!own[0]) return NextResponse.json({ error: "not_found" }, { status: 404 });
   } else {
-    if (regenerate) return NextResponse.json({ error: "bad_request" }, { status: 400 });
+    if (regenerate || compare) return NextResponse.json({ error: "bad_request" }, { status: 400 });
     chatId = newId();
     created = true;
-    await sql`INSERT INTO ai_chats (id, owner, title) VALUES (${chatId}, ${user.email}, ${titleFrom(text || files[0]?.name || "New chat")})`;
+    let pid: string | null = null;
+    if (typeof body.projectId === "string" && body.projectId) {
+      const p = await sql`SELECT id FROM ai_projects WHERE id = ${body.projectId} AND owner = ${user.email}`;
+      pid = p[0] ? String(p[0].id) : null;
+    }
+    await sql`INSERT INTO ai_chats (id, owner, title, project_id) VALUES (${chatId}, ${user.email}, ${titleFrom(text || files[0]?.name || "New chat")}, ${pid})`;
   }
+  // Standing instructions, memory and the chat's project shape every answer.
+  const [profile, project] = await Promise.all([
+    sql`SELECT instructions, memory FROM ai_profile WHERE owner = ${user.email}`,
+    sql`SELECT p.name, p.instructions FROM ai_projects p JOIN ai_chats c ON c.project_id = p.id WHERE c.id = ${chatId} AND p.owner = ${user.email}`,
+  ]);
+  const ctx = {
+    instructions: String(profile[0]?.instructions ?? ""),
+    memory: String(profile[0]?.memory ?? ""),
+    project: project[0] ? { name: String(project[0].name), instructions: String(project[0].instructions) } : null,
+    research,
+  };
 
   // Edit: drop the edited message and everything after it, then send the new text in its place.
   const editFrom = /^\d+$/.test(String(body.editFrom ?? "")) ? String(body.editFrom) : null;
-  if (editFrom) await sql`DELETE FROM ai_messages WHERE chat_id = ${chatId} AND id >= ${editFrom}::bigint`;
+  if (editFrom && !compare) await sql`DELETE FROM ai_messages WHERE chat_id = ${chatId} AND id >= ${editFrom}::bigint`;
 
   let userMessageId = "";
-  if (regenerate) {
+  if (compare) {
+    // Compare: answer the last question again with another model; nothing is changed or saved.
+  } else if (regenerate) {
     // Regenerate: remove the answers after the last question and answer it again.
     await sql`DELETE FROM ai_messages WHERE chat_id = ${chatId} AND role = 'assistant'
       AND id > COALESCE((SELECT max(id) FROM ai_messages WHERE chat_id = ${chatId} AND role = 'user'), 0)`;
@@ -110,11 +130,12 @@ export const POST = safe(async function POST(req: NextRequest) {
 
   const rows = (await sql`SELECT id, role, content, attachments FROM ai_messages WHERE chat_id = ${chatId}
     ORDER BY id DESC LIMIT ${HISTORY}`).reverse();
+  if (compare) while (rows.length && rows[rows.length - 1].role === "assistant") rows.pop();
   if (!rows.length || rows[rows.length - 1].role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const contents = rows.map((m, i) => {
     const parts: Record<string, unknown>[] = partsFor(m.content, (m.attachments ?? []) as Stored[]);
     // Images and PDFs travel with the message they were sent in (not stored).
-    if (i === rows.length - 1 && !regenerate)
+    if (i === rows.length - 1 && !regenerate && !compare)
       for (const f of files)
         if (f.data)
           parts.push(model.vision ? { inline_data: { mime_type: f.type, data: f.data } } : { text: `\n[${f.name} is attached, but this model can't read images or PDFs. Say so briefly and suggest switching to a Gemini model.]` });
@@ -122,9 +143,9 @@ export const POST = safe(async function POST(req: NextRequest) {
   });
 
   const payload: Record<string, unknown> = {
-    systemInstruction: { parts: [{ text: aiSystemPrompt(user, style, lang) }] },
+    systemInstruction: { parts: [{ text: aiSystemPrompt(user, style, lang, ctx) }] },
     contents,
-    generationConfig: { temperature: style === "creative" ? 1 : 0.7, maxOutputTokens: 8192 },
+    generationConfig: { temperature: style === "creative" ? 1 : 0.7, maxOutputTokens: research ? 16384 : 8192 },
     ...(web ? { tools: [{ google_search: {} }] } : {}),
   };
   const noWeb = { ...payload, tools: undefined };
@@ -139,7 +160,7 @@ export const POST = safe(async function POST(req: NextRequest) {
     if (!pk) return { failed: 503 };
     const url = m.provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const messages = [
-      { role: "system", content: aiSystemPrompt(user, style, lang) },
+      { role: "system", content: aiSystemPrompt(user, style, lang, ctx) },
       ...contents.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts.map((p) => (p as { text?: string }).text ?? "").join("") })),
     ];
     const res = await fetch(url, {
@@ -270,18 +291,26 @@ export const POST = safe(async function POST(req: NextRequest) {
               : "empty";
       let assistantId = "";
       let saved = true;
+      // "Remember this": facts the model marked go to the user's memory, and the marker is dropped.
+      const facts = [...full.matchAll(/\[\[remember:\s*([^\]\n]{2,300})\]\]/gi)].map((m) => m[1].trim());
+      if (facts.length) full = full.replace(/\n?\[\[remember:[^\]\n]*\]\]/gi, "").trimEnd();
       try {
-        if (full.trim()) {
+        if (facts.length && !compare)
+          await sql`INSERT INTO ai_profile (owner, memory) VALUES (${user.email}, ${facts.map((f) => `- ${f}`).join("\n")})
+            ON CONFLICT (owner) DO UPDATE SET memory = left(trim(both E'\n' from ai_profile.memory || E'\n' || EXCLUDED.memory), 6000)`;
+        if (compare) {
+          /* not saved */
+        } else if (full.trim()) {
           const ins = await sql`INSERT INTO ai_messages (chat_id, role, content, model) VALUES (${chatId}, 'assistant', ${full}, ${usedModel.label}) RETURNING id`;
           assistantId = String(ins[0].id);
         }
-        await sql`UPDATE ai_chats SET updated_at = now() WHERE id = ${chatId}`;
+        if (!compare) await sql`UPDATE ai_chats SET updated_at = now() WHERE id = ${chatId}`;
       } catch (err) {
         // The answer was shown; tell the client it wasn't saved rather than failing silently.
         console.error("[ai] saving answer failed", err);
         saved = false;
       }
-      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched }));
+      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched, remembered: facts.length }));
       if (!gone) controller.close();
     },
     cancel() {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Close, Copy, Download, Maximize, Minimize, Renew } from "@carbon/icons-react";
+import { ChevronLeft, ChevronRight, Close, Copy, Download, Launch, Maximize, Minimize, Renew } from "@carbon/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Artifact } from "./AiMarkdown";
 
@@ -47,6 +47,10 @@ console.log=console.info=function(){w("",arguments)};console.warn=console.error=
   return /<html[\s>]/i.test(code) ? code : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${code}</body></html>`;
 }
 
+/** Forwards the preview's console output and errors to the panel's Console tab. */
+const BRIDGE = `<script>(function(){var p=function(l,a){try{parent.postMessage({rifaqLog:l,text:[].map.call(a,function(x){try{return typeof x==="object"&&x!==null?(x.stack||JSON.stringify(x,null,2)):String(x)}catch(e){return String(x)}}).join(" ").slice(0,4000)},"*")}catch(e){}};["log","info","warn","error","debug"].forEach(function(k){var o=console[k];console[k]=function(){p(k,arguments);o&&o.apply(console,arguments)}});addEventListener("error",function(e){p("error",[e.message+(e.lineno?" (line "+e.lineno+")":"")])});addEventListener("unhandledrejection",function(e){p("error",["Unhandled promise rejection: "+(e.reason&&e.reason.message||e.reason)])})})()<\/script>`;
+const withBridge = (doc: string) => (/<head[^>]*>/i.test(doc) ? doc.replace(/<head[^>]*>/i, (h) => h + BRIDGE) : BRIDGE + doc);
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "artifact";
 
 export function ArtifactPanel({
@@ -61,7 +65,9 @@ export function ArtifactPanel({
   onClose: () => void;
 }) {
   // Remounted per artifact (key), so all of this starts fresh for each one.
-  const [userTab, setTab] = useState<"preview" | "code" | null>(null);
+  const [userTab, setTab] = useState<"preview" | "code" | "console" | null>(null);
+  const [logs, setLogs] = useState<{ level: string; text: string }[]>([]);
+  const frameRef = useRef<HTMLIFrameElement>(null);
   const [edits, setEdits] = useState<string | null>(null); // null = not edited: follow the model's code
   const [liveEdit, setLiveEdit] = useState<string | null>(null);
   const [full, setFull] = useState(false);
@@ -87,7 +93,17 @@ export function ArtifactPanel({
   }, [edits]);
 
   const live = edited ? (liveEdit ?? artifact.code) : artifact.code;
-  const doc = useMemo(() => artifactDoc(artifact.type, live), [artifact.type, live]);
+  const doc = useMemo(() => (artifact.type === "svg" ? artifactDoc(artifact.type, live) : withBridge(artifactDoc(artifact.type, live))), [artifact.type, live]);
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { rifaqLog?: string; text?: string } | null;
+      if (e.source !== frameRef.current?.contentWindow || !d || typeof d.rifaqLog !== "string") return;
+      setLogs((l) => [...l.slice(-199), { level: d.rifaqLog!, text: String(d.text ?? "") }]);
+    };
+    addEventListener("message", onMsg);
+    return () => removeEventListener("message", onMsg);
+  }, []);
+  const errors = logs.filter((l) => l.level === "error").length;
   const n = versions.findIndex((v) => v.key === artifact.key);
 
   return (
@@ -116,7 +132,7 @@ export function ArtifactPanel({
           </span>
         )}
         <div role="tablist" className="flex rounded-full border border-line p-0.5 text-xs">
-          {(["preview", "code"] as const).map((t) => (
+          {(artifact.type === "svg" ? (["preview", "code"] as const) : (["preview", "code", "console"] as const)).map((t) => (
             <button
               key={t}
               role="tab"
@@ -126,6 +142,7 @@ export function ArtifactPanel({
               className={`rounded-full px-3 py-1 capitalize ${tab === t ? "bg-accent text-bg" : "text-muted hover:text-text"}`}
             >
               {t}
+              {t === "console" && errors > 0 && <span className="ms-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">{errors}</span>}
             </button>
           ))}
         </div>
@@ -138,15 +155,24 @@ export function ArtifactPanel({
       </header>
 
       <div className="relative min-h-0 flex-1">
-        {tab === "preview" ? (
-          <iframe
-            key={reload}
-            title={artifact.title}
-            srcDoc={doc}
-            sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
-            allow="fullscreen; clipboard-write"
-            className="h-full w-full border-0 bg-white"
-          />
+        <iframe
+          ref={frameRef}
+          key={reload}
+          title={artifact.title}
+          srcDoc={doc}
+          sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"
+          allow="fullscreen; clipboard-write"
+          className={`h-full w-full border-0 bg-white ${tab === "preview" ? "" : "hidden"}`}
+        />
+        {tab === "preview" ? null : tab === "console" ? (
+          <div className="ai-editor overflow-y-auto" dir="ltr" role="log" aria-label="Console output">
+            {!logs.length && <p className="text-muted">No console output yet. Anything the code logs, and any errors, appear here.</p>}
+            {logs.map((l, k) => (
+              <p key={k} className={`whitespace-pre-wrap border-b border-line/40 py-1 ${l.level === "error" ? "text-red-500" : l.level === "warn" ? "text-amber-500" : ""}`}>
+                {l.text}
+              </p>
+            ))}
+          </div>
         ) : (
           <textarea
             ref={codeRef}
@@ -171,7 +197,7 @@ export function ArtifactPanel({
       </div>
 
       <footer className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2 text-xs">
-        <button type="button" className="ai-chip" onClick={() => setReload((r) => r + 1)}>
+        <button type="button" className="ai-chip" onClick={() => (setLogs([]), setReload((r) => r + 1))}>
           <Renew className="h-3 w-3" aria-hidden="true" /> Re-run
         </button>
         <button type="button" className="ai-chip" onClick={() => navigator.clipboard?.writeText(code)}>
@@ -192,6 +218,24 @@ export function ArtifactPanel({
         >
           <Download className="h-3 w-3" aria-hidden="true" /> Download
         </button>
+        {artifact.type !== "svg" && (
+          <button
+            type="button"
+            className="ai-chip"
+            title="Open the running preview in its own browser tab"
+            onClick={() => {
+              const id = Math.random().toString(36).slice(2);
+              try {
+                localStorage.setItem(`rifaq-ai-run:${id}`, JSON.stringify({ title: artifact.title, doc: artifactDoc(artifact.type, code) }));
+              } catch {
+                return;
+              }
+              window.open(`/ai/run#${id}`, "_blank", "noopener");
+            }}
+          >
+            <Launch className="h-3 w-3" aria-hidden="true" /> New tab
+          </button>
+        )}
         {edited && (
           <button
             type="button"

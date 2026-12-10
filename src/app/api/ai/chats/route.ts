@@ -13,11 +13,11 @@ export const GET = safe(async function GET(req: NextRequest) {
   const q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
   const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const rows = q
-    ? await sql`SELECT c.id, c.title, c.pinned, c.updated_at FROM ai_chats c
+    ? await sql`SELECT c.id, c.title, c.pinned, c.updated_at, c.project_id, c.share_id FROM ai_chats c
         WHERE c.owner = ${user.email} AND (c.title ILIKE ${like} OR EXISTS (
           SELECT 1 FROM ai_messages m WHERE m.chat_id = c.id AND m.content ILIKE ${like}))
         ORDER BY c.pinned DESC, c.updated_at DESC LIMIT 100`
-    : await sql`SELECT id, title, pinned, updated_at FROM ai_chats WHERE owner = ${user.email}
+    : await sql`SELECT id, title, pinned, updated_at, project_id, share_id FROM ai_chats WHERE owner = ${user.email}
         ORDER BY pinned DESC, updated_at DESC LIMIT 200`;
   const used = await sql`SELECT count FROM ai_usage WHERE owner = ${user.email} AND day = (now() AT TIME ZONE 'utc')::date`;
   return NextResponse.json({

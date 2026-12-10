@@ -10,7 +10,7 @@ async function owned(id: string) {
   if (!user) return { error: NextResponse.json({ error: "unauthorized" }, { status: 401 }) };
   const sql = await db();
   if (!sql) return { error: NextResponse.json({ error: "no_database" }, { status: 503 }) };
-  const rows = await sql`SELECT id, title, pinned, forked_from FROM ai_chats WHERE id = ${id} AND owner = ${user.email}`;
+  const rows = await sql`SELECT id, title, pinned, forked_from, project_id, share_id FROM ai_chats WHERE id = ${id} AND owner = ${user.email}`;
   if (!rows[0]) return { error: NextResponse.json({ error: "not_found" }, { status: 404 }) };
   return { sql, chat: rows[0], user };
 }
@@ -28,10 +28,15 @@ export const GET = safe(async function GET(_req: NextRequest, { params }: Ctx) {
 export const PATCH = safe(async function PATCH(req: NextRequest, { params }: Ctx) {
   const r = await owned((await params).id);
   if (r.error) return r.error;
-  const body = (await req.json().catch(() => ({}))) as { title?: unknown; pinned?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { title?: unknown; pinned?: unknown; projectId?: unknown };
   if (typeof body.title === "string" && body.title.trim())
     await r.sql`UPDATE ai_chats SET title = ${body.title.trim().slice(0, 80)} WHERE id = ${r.chat.id}`;
   if (typeof body.pinned === "boolean") await r.sql`UPDATE ai_chats SET pinned = ${body.pinned} WHERE id = ${r.chat.id}`;
+  if (body.projectId === null) await r.sql`UPDATE ai_chats SET project_id = NULL WHERE id = ${r.chat.id}`;
+  else if (typeof body.projectId === "string") {
+    const p = await r.sql`SELECT id FROM ai_projects WHERE id = ${body.projectId} AND owner = ${r.user.email}`;
+    if (p[0]) await r.sql`UPDATE ai_chats SET project_id = ${body.projectId} WHERE id = ${r.chat.id}`;
+  }
   return NextResponse.json({ ok: true });
 });
 

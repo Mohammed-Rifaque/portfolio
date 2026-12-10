@@ -38,7 +38,9 @@ export const STYLES = {
 export type StyleKey = keyof typeof STYLES;
 export const isStyle = (v: unknown): v is StyleKey => typeof v === "string" && v in STYLES;
 
-export function aiSystemPrompt(user: AiUser, style: StyleKey, language = "") {
+export type AiContext = { instructions?: string; memory?: string; project?: { name: string; instructions: string } | null; research?: boolean };
+
+export function aiSystemPrompt(user: AiUser, style: StyleKey, language = "", ctx: AiContext = {}) {
   const today = new Date().toISOString().slice(0, 10);
   return `You are Rifaq.ai, a helpful, honest and friendly AI assistant created by Mohammed Rifaque (a frontend developer). Today is ${today}. You are talking with ${user.name}.${language ? ` Their interface language is ${language}: reply in ${language} unless they write to you in a different language or ask for another one. Keep code, commands and artifact fences in their original form.` : ""}
 
@@ -64,7 +66,10 @@ Artifacts (interactive previews shown beside the chat):
 
 Coding:
 - Write correct, modern, readable code with brief comments where they help. Prefer complete runnable examples. Point out pitfalls and edge cases.
-${STYLES[style] ? `\n${STYLES[style]}` : ""}`;
+
+Memory:
+- If the user asks you to remember something about them or their preferences for future chats, confirm briefly and add one final line in exactly this form: [[remember: the fact in a short sentence]]. Only do this when asked.
+${ctx.memory?.trim() ? `\nWhat you remember about this user from earlier chats (use it naturally, don't recite it):\n${ctx.memory.trim().slice(0, 4000)}\n` : ""}${ctx.instructions?.trim() ? `\nThe user's standing instructions for every chat:\n${ctx.instructions.trim().slice(0, 4000)}\n` : ""}${ctx.project ? `\nThis chat belongs to the project "${ctx.project.name}".${ctx.project.instructions.trim() ? ` Project instructions:\n${ctx.project.instructions.trim().slice(0, 6000)}` : ""}\n` : ""}${ctx.research ? `\nDeep research mode: search the web from several angles before answering. Then write a thorough, well-organised report: a short summary first, sections with headings, a comparison table where useful, specific facts with dates and numbers, disagreements between sources, and what remains uncertain. Cite sources inline by name.\n` : ""}${STYLES[style] ? `\n${STYLES[style]}` : ""}`;
 }
 
 export const newId = () => crypto.randomUUID();

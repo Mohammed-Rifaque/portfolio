@@ -1,18 +1,20 @@
 "use client";
 
-import { Add, ArrowUp, Asleep, Attachment, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, PinFilled, StopFilledAlt } from "@carbon/icons-react";
+import { Add, ArrowUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, PinFilled, StopFilledAlt } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiMark } from "@/components/Logo";
 import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
 import { ArtifactPanel } from "./ArtifactPanel";
+import { AiSettings, type Project } from "./AiSettings";
 import { AI_LANGS, aiT, isAiLang, type AiKey, type AiLang } from "@/lib/aiI18n";
 
-type StoredFile = { name: string; type: string; size: number; text?: string };
+type StoredFile = { name: string; type: string; size: number; text?: string; data?: string };
 type PendingFile = StoredFile & { data?: string; preview?: string };
 type Msg = { key: string; id?: string; role: "user" | "assistant"; content: string; attachments: StoredFile[]; status?: string; pending?: boolean; model?: string };
-type ChatRow = { id: string; title: string; pinned: boolean; updated_at: string };
+type ChatRow = { id: string; title: string; pinned: boolean; updated_at: string; project_id?: string | null; share_id?: string | null };
+const stripMemory = (s: string) => s.replace(/\n?\[\[remember:[^\]\n]*(\]\])?/gi, "");
 type ModelOpt = { key: string; label: string; hint: string; group: string; vision: boolean; web: boolean };
 
 const END = "\u001E";
@@ -90,6 +92,25 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
   const [themeName, setThemeName] = useState("");
   const [dark, setDark] = useState(false);
   const t = useMemo(() => aiT(lang), [lang]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [settings, setSettings] = useState(false);
+  const [mode, setMode] = useState<"chat" | "research" | "image">("chat");
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [compare, setCompare] = useState<{ key: string; model: string; text: string; busy: boolean } | null>(null);
+  const voiceRef = useRef(false);
+  const loadProjects = useCallback(async () => {
+    const r = await fetch("/api/ai/projects", { cache: "no-store" }).catch(() => null);
+    if (r?.ok) setProjects((await r.json()).projects);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initial load from the server
+    loadProjects();
+  }, [loadProjects]);
+  useEffect(() => {
+    voiceRef.current = voiceMode;
+  }, [voiceMode]);
   const themeCss = themes.find((x) => x.name === themeName)?.css ?? "";
   const [chats, setChats] = useState<ChatRow[]>([]);
   const [usage, setUsage] = useState({ used: 0, limit });
@@ -238,6 +259,9 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
 
   async function send(opts: { text: string; files: PendingFile[]; editFrom?: string; regenerate?: boolean }) {
     if (busy) return;
+    setCompare(null);
+    setNotice(null);
+    if (mode === "image" && !opts.regenerate && !opts.editFrom && opts.text) return makeImage(opts.text);
     if (usage.used >= usage.limit) {
       setError(`You've used today's ${usage.limit} messages. The limit resets at midnight UTC.`);
       return;
@@ -280,6 +304,8 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
           lang,
           style,
           web: webOn,
+          research: mode === "research",
+          projectId: projectId || undefined,
           editFrom: opts.editFrom,
           regenerate: opts.regenerate,
         }),
@@ -331,7 +357,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
         if (done) break;
         all += dec.decode(value, { stream: true });
         const [text] = all.split(END);
-        update((m) => ({ ...m, content: text, pending: false }));
+        update((m) => ({ ...m, content: stripMemory(text), pending: false }));
         // Open an artifact in the panel as soon as one starts streaming.
         // Count openings, not parsed blocks: the title line may not have finished arriving yet.
         const opened = countArtifacts(text);
@@ -342,11 +368,14 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
         }
       }
       const [text, trailer] = all.split(END);
-      let meta: { status?: string; assistantId?: string; saved?: boolean } = {};
+      let meta: { status?: string; assistantId?: string; saved?: boolean; remembered?: number } = {};
       try {
         meta = trailer ? JSON.parse(trailer) : {};
       } catch {}
-      update((m) => ({ ...m, content: text, pending: false, id: meta.assistantId || undefined, status: meta.status }));
+      update((m) => ({ ...m, content: stripMemory(text), pending: false, id: meta.assistantId || undefined, status: meta.status }));
+      if (meta.remembered) setNotice("Saved to memory. You can review it in Settings.");
+      // Voice mode: read the answer aloud, then listen again.
+      if (voiceRef.current && meta.status === "ok") speak({ key: aKey, role: "assistant", content: stripMemory(text), attachments: [] }, () => voiceRef.current && toggleMic(true));
       if (meta.status === "blocked") setError("That request was blocked by the safety filter. Try rephrasing it.");
       else if (meta.status === "empty") setError("No answer came back. Try regenerating or another model.");
       else if (meta.saved === false) setError("The answer couldn't be saved to this chat. Copy anything you need.");
@@ -365,6 +394,91 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
       abortRef.current = null;
       loadChats(q.trim());
     }
+  }
+
+  async function makeImage(prompt: string) {
+    if (busy) return;
+    setError(null);
+    const aKey = `a${uid()}`;
+    const uKey = `u${uid()}`;
+    setMsgs((prev) => [...prev, { key: uKey, role: "user", content: prompt, attachments: [] }, { key: aKey, role: "assistant", content: "", attachments: [], pending: true }]);
+    setBusy(true);
+    stick.current = true;
+    try {
+      const r = await fetch("/api/ai/image", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt, chatId, projectId: projectId || undefined }) }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {};
+      if (!r?.ok) {
+        const why: Record<string, string> = {
+          limit: `You've used today's ${usage.limit} messages. The limit resets at midnight UTC.`,
+          no_image_model: "Image generation isn't available on this Gemini key.",
+          image_quota: "The free image quota is used up for now. Try again later.",
+          image_failed: "The image couldn't be made. Try a different description.",
+          unauthorized: "Your sign-in expired. Please sign in again.",
+        };
+        setMsgs((prev) => prev.map((m) => (m.key === aKey ? { ...m, pending: false, status: "error" } : m)));
+        return setError(why[j.error] ?? "The image couldn't be made. Try again.");
+      }
+      setMsgs((prev) => prev.map((m) => (m.key === aKey ? { ...m, pending: false, id: j.assistantId, content: j.text || "", attachments: [j.file], model: "Rifaq Image", status: "ok" } : m.key === uKey ? { ...m, id: j.userMessageId } : m)));
+      if (j.chatId !== chatId) {
+        setChatId(j.chatId);
+        history.replaceState(null, "", `/ai?c=${j.chatId}`);
+      }
+      setUsage((u) => ({ ...u, used: u.used + 1 }));
+    } finally {
+      setBusy(false);
+      loadChats(q.trim());
+    }
+  }
+
+  /** Answer the last question again with another model, shown beside the saved answer (not saved). */
+  async function runCompare(key: string, withModel: string) {
+    if (!chatId || busy) return;
+    const label = models.find((m) => m.key === withModel)?.label ?? withModel;
+    setCompare({ key, model: label, text: "", busy: true });
+    try {
+      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chatId, text: "", model: withModel, lang, style, compare: true }) });
+      if (!r.ok || !r.body) return setCompare({ key, model: label, text: "This model couldn't answer right now.", busy: false });
+      const used = decodeURIComponent(r.headers.get("x-model") || "") || label;
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let all = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        all += dec.decode(value, { stream: true });
+        setCompare({ key, model: used, text: stripMemory(all.split(END)[0]), busy: true });
+      }
+      setCompare({ key, model: used, text: stripMemory(all.split(END)[0]) || "No answer came back.", busy: false });
+      setUsage((u) => ({ ...u, used: u.used + 1 }));
+    } catch {
+      setCompare({ key, model: label, text: "The connection dropped.", busy: false });
+    }
+  }
+
+  async function shareChat(c: ChatRow) {
+    if (c.share_id) {
+      await fetch(`/api/ai/chats/${c.id}/share`, { method: "DELETE" }).catch(() => null);
+      setNotice("Sharing is off. The old link no longer works.");
+    } else {
+      const r = await fetch(`/api/ai/chats/${c.id}/share`, { method: "POST" }).catch(() => null);
+      if (!r?.ok) return setError("Couldn't create a share link. Try again.");
+      const url = `${location.origin}/ai/share/${(await r.json()).shareId}`;
+      const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
+      setNotice(copied ? `Public link copied: ${url}` : `Public link: ${url}`);
+    }
+    loadChats(q.trim());
+  }
+
+  async function exportChat(c: ChatRow) {
+    const r = await fetch(`/api/ai/chats/${c.id}`, { cache: "no-store" }).catch(() => null);
+    if (!r?.ok) return setError("Couldn't export that chat. Try again.");
+    const j = (await r.json()) as { messages: { role: string; content: string; model?: string | null }[] };
+    const md = `# ${c.title}\n\n` + j.messages.map((m) => `## ${m.role === "user" ? "You" : m.model || "Rifaq.ai"}\n\n${m.content || "_(attachment)_"}`).join("\n\n") + "\n";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+    a.download = `${c.title.replace(/[^\w\- ]+/g, "").trim().slice(0, 60) || "chat"}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
   function submit() {
@@ -419,7 +533,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     loadChats(q.trim());
   }
 
-  function toggleMic() {
+  function toggleMic(auto = false) {
     if (listening) return recRef.current?.stop();
     const W = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
     const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
@@ -427,8 +541,8 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     const rec = new Ctor();
     rec.lang = lang === "en" ? navigator.language || "en-US" : voiceLang;
     rec.interimResults = true;
-    rec.continuous = true;
-    const base = input ? `${input.trimEnd()} ` : "";
+    rec.continuous = !auto;
+    const base = auto ? "" : input ? `${input.trimEnd()} ` : "";
     let finals = "";
     rec.onresult = (e) => {
       let interim = "";
@@ -445,7 +559,11 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     rec.onend = () => {
       setListening(false);
       recRef.current = null;
-      inputRef.current?.focus();
+      // Voice mode: what was heard is sent straight away.
+      if (auto && voiceRef.current && finals.trim()) {
+        setInput("");
+        send({ text: finals.trim(), files: [] });
+      } else inputRef.current?.focus();
     };
     recRef.current = rec;
     try {
@@ -457,20 +575,21 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
     }
   }
 
-  function speak(m: Msg) {
-    if (!("speechSynthesis" in window)) return;
-    if (speakingKey === m.key) {
+  function speak(m: Msg, onDone?: () => void) {
+    if (!("speechSynthesis" in window)) return onDone?.();
+    if (speakingKey === m.key && !onDone) {
       speechSynthesis.cancel();
       setSpeakingKey(null);
       return;
     }
     speechSynthesis.cancel();
     const parts = plain(splitArtifacts(m.content, m.key).md).match(/[^.!?]+[.!?]*/g) ?? [];
+    if (!parts.length) return onDone?.();
     parts.forEach((p, i) => {
       const u = new SpeechSynthesisUtterance(p.trim());
       u.rate = 1.03;
       if (lang !== "en") u.lang = voiceLang;
-      if (i === parts.length - 1) u.onend = () => setSpeakingKey(null);
+      if (i === parts.length - 1) u.onend = () => (setSpeakingKey(null), onDone?.());
       speechSynthesis.speak(u);
     });
     setSpeakingKey(m.key);
@@ -488,12 +607,13 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
   const groups = useMemo(() => {
     const g = new Map<string, ChatRow[]>();
     for (const c of chats) {
+      if (projectId && c.project_id !== projectId) continue;
       const k = c.pinned ? "Pinned" : groupOf(c.updated_at);
       g.set(k, [...(g.get(k) ?? []), c]);
     }
     const order = ["Pinned", "Today", "Previous 7 days", "Previous 30 days", "Older"];
     return [...g].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
-  }, [chats]);
+  }, [chats, projectId]);
   const title = chats.find((c) => c.id === chatId)?.title;
 
   return (
@@ -515,6 +635,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
       }}
     >
       {themeCss && <style>{themeCss}</style>}
+      {settings && <AiSettings projects={projects} onProjects={loadProjects} onClose={() => setSettings(false)} />}
       {/* ── Sidebar: saved chats ─────────────────────────────── */}
       {side && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSide(false)} />}
       <aside className={`ai-side ${side ? "is-open" : ""}`} aria-label="Chats">
@@ -522,6 +643,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
           <button type="button" onClick={newChat} className="flex items-center gap-2 font-display text-lg font-semibold">
             <AiMark className="h-7 w-[1.9rem]" />
             Rifaq<span className="text-accent">.ai</span>
+            <span className="ai-beta">Beta</span>
           </button>
         </div>
         <div className="grid gap-2 p-3">
@@ -534,6 +656,19 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
             <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="ai-search" />
             <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2">⌘K</kbd>
           </label>
+          <div className="flex gap-2">
+            <select aria-label="Project" title="Project" className="ai-select min-w-0 flex-1" value={projectId} onChange={(e) => (setProjectId(e.target.value), newChat())}>
+              <option value="">All chats</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="ai-icon-btn border border-line" aria-label="Settings, memory and projects" title="Settings, memory and projects" onClick={() => setSettings(true)}>
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {!chats.length && <p className="px-3 py-6 text-center text-sm text-muted">{q ? t("noMatch") : t("empty")}</p>}
@@ -590,6 +725,25 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { pinned: !c.pinned }))}>
                                 {c.pinned ? t("unpin") : t("pin")}
                               </button>
+                              <button role="menuitem" type="button" onClick={() => (setMenuFor(null), shareChat(c))}>
+                                {c.share_id ? "Stop sharing" : "Share link"}
+                              </button>
+                              <button role="menuitem" type="button" onClick={() => (setMenuFor(null), exportChat(c))}>
+                                Export
+                              </button>
+                              {projects
+                                .filter((p) => p.id !== c.project_id)
+                                .slice(0, 6)
+                                .map((p) => (
+                                  <button key={p.id} role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { projectId: p.id }))}>
+                                    Move to {p.name}
+                                  </button>
+                                ))}
+                              {c.project_id && (
+                                <button role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { projectId: null }))}>
+                                  Remove from project
+                                </button>
+                              )}
                               <button role="menuitem" type="button" className="text-red-500" onClick={() => (setMenuFor(null), setConfirmDel(c.id))}>
                                 {t("del")}
                               </button>
@@ -838,6 +992,15 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                       {m.pending ? (
                         <p className="ai-thinking-text">{webOn ? t("searching") : t("thinking")}</p>
                       ) : (
+                        <>
+                        {m.attachments.map((f, i) =>
+                          f.data && f.type.startsWith("image/") ? (
+                            <a key={i} href={`data:${f.type};base64,${f.data}`} download={f.name} title="Download image">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={`data:${f.type};base64,${f.data}`} alt="Generated image" className="mb-2 max-h-[28rem] rounded-xl border border-line" />
+                            </a>
+                          ) : null,
+                        )}
                         <AiMarkdown
                           text={m.content}
                           msgKey={m.key}
@@ -852,11 +1015,24 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                             }
                           }}
                         />
+                        {compare?.key === m.key && (
+                          <div className="mt-3 rounded-xl border border-line bg-surface p-3">
+                            <p className="mb-1 flex items-center gap-2 text-xs font-medium text-accent">
+                              {compare.model}
+                              {compare.busy && <span className="text-muted">{t("thinking")}</span>}
+                              <button type="button" className="ms-auto text-muted hover:text-text" aria-label="Close comparison" onClick={() => setCompare(null)}>
+                                <Close className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </p>
+                            <AiMarkdown text={compare.text} msgKey={`cmp${m.key}`} onOpenArtifact={(a) => (setActiveKey(null), setRunArtifact({ ...a, key: `run:${uid()}` }))} />
+                          </div>
+                        )}
+                        </>
                       )}
                       {m.status === "stopped" && <p className="mt-1 text-xs text-muted">{t("stopped")}</p>}
                       {m.status === "interrupted" && <p className="mt-1 text-xs text-muted">{t("interrupted")}</p>}
                       {m.status === "cut" && <p className="mt-1 text-xs text-muted">{t("cut")}</p>}
-                      {!m.pending && !(busy && isLast) && (m.content || m.status === "error") && (
+                      {!m.pending && !(busy && isLast) && (m.content || m.attachments.length > 0 || m.status === "error") && (
                         <div className="ai-actions justify-start">
                           {m.content && (
                             <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
@@ -878,6 +1054,23 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                               {t("forkHere")}
                             </button>
                           )}
+                          {isLast && chatId && m.id && models.length > 1 && (
+                            <select
+                              aria-label="Compare with another model"
+                              className="ai-compare"
+                              value=""
+                              onChange={(e) => e.target.value && runCompare(m.key, e.target.value)}
+                            >
+                              <option value="">Compare with…</option>
+                              {models
+                                .filter((x) => x.key !== model)
+                                .map((x) => (
+                                  <option key={x.key} value={x.key}>
+                                    {x.label}
+                                  </option>
+                                ))}
+                            </select>
+                          )}
                           {idx === msgs.length - 1 && m.status === "error" && <span className="text-xs text-muted">{t("noAnswer")}</span>}
                           {m.model && <span className="ms-auto self-center px-1 text-[11px] text-muted">{m.model}</span>}
                         </div>
@@ -893,6 +1086,14 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
         {/* ── Composer ─────────────────────────────────────── */}
         <div className="shrink-0 px-3 pb-3 sm:px-4">
           <div className="mx-auto max-w-3xl">
+            {notice && (
+              <p role="status" className="mb-2 flex items-start gap-2 rounded-xl border border-accent/40 bg-surface px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1 break-words">{notice}</span>
+                <button type="button" className="text-muted hover:text-text" aria-label="Dismiss" onClick={() => setNotice(null)}>
+                  <Close className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </p>
+            )}
             {error && (
               <p role="alert" className="mb-2 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
                 <span className="flex-1">{error}</span>
@@ -934,7 +1135,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                 ref={inputRef}
                 value={input}
                 rows={1}
-                placeholder={listening ? t("listening") : t("placeholder")}
+                placeholder={listening ? t("listening") : mode === "image" ? "Describe the image to create" : mode === "research" ? "What should I research?" : t("placeholder")}
                 onChange={(e) => {
                   setInput(e.target.value);
                   const el = e.currentTarget;
@@ -969,7 +1170,13 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                   title={current?.web ? "Search the web for up-to-date answers" : "Web search works with Gemini models"}
                   onClick={() => setWeb((w) => !w)}
                 >
-                  <Globe className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs sm:inline">{t("web")}</span>
+                  <Globe className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">{t("web")}</span>
+                </button>
+                <button type="button" className={`ai-icon-btn ${mode === "research" ? "is-on" : ""}`} aria-pressed={mode === "research"} disabled={!current?.web} title="Deep research: searches the web from several angles and writes a report" onClick={() => setMode((m) => (m === "research" ? "chat" : "research"))}>
+                  <Search className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Research</span>
+                </button>
+                <button type="button" className={`ai-icon-btn ${mode === "image" ? "is-on" : ""}`} aria-pressed={mode === "image"} title="Create an image from your description" onClick={() => setMode((m) => (m === "image" ? "chat" : "image"))}>
+                  <ImageIcon className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Image</span>
                 </button>
                 <label className="sr-only" htmlFor="ai-style">
                   {t("style")}
@@ -982,7 +1189,27 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                   ))}
                 </select>
                 <span className="flex-1" />
-                <button type="button" className={`ai-icon-btn ${listening ? "is-on ai-rec" : ""}`} aria-pressed={listening} aria-label={listening ? t("stopVoice") : t("voice")} onClick={toggleMic}>
+                <button
+                  type="button"
+                  className={`ai-icon-btn ${voiceMode ? "is-on" : ""}`}
+                  aria-pressed={voiceMode}
+                  aria-label="Voice conversation"
+                  title="Voice conversation: speak, hear the answer, then speak again"
+                  onClick={() => {
+                    const on = !voiceMode;
+                    setVoiceMode(on);
+                    voiceRef.current = on;
+                    if (on) toggleMic(true);
+                    else {
+                      recRef.current?.stop();
+                      if ("speechSynthesis" in window) speechSynthesis.cancel();
+                      setSpeakingKey(null);
+                    }
+                  }}
+                >
+                  <Headset className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button type="button" className={`ai-icon-btn ${listening ? "is-on ai-rec" : ""}`} aria-pressed={listening} aria-label={listening ? t("stopVoice") : t("voice")} onClick={() => toggleMic()}>
                   {listening ? <MicrophoneFilled className="h-4 w-4" aria-hidden="true" /> : <Microphone className="h-4 w-4" aria-hidden="true" />}
                 </button>
                 {busy ? (

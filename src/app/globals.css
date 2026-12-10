@@ -1480,3 +1480,6 @@ button:focus:not(:focus-visible) {
 }
 @keyframes ai-dot-in { from { transform: scale(0); } }
 @keyframes ai-dot-beat { 0%, 100% { transform: scale(.6); opacity: .5; } 50% { transform: scale(1.25); opacity: 1; } }
+.ai-compare { height: 1.75rem; border: 0; border-radius: .5rem; background-color: transparent; padding: 0 .4rem; font-size: .75rem; color: var(--muted); cursor: pointer; }
+.ai-compare:hover { color: var(--text); background-color: color-mix(in oklab, var(--text) 6%, transparent); }
+.ai-beta { margin-inline-start: .15rem; border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); border-radius: 999px; padding: .05rem .45rem; font: 600 .625rem/1.4 var(--font-sans, system-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
