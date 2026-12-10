@@ -36,3 +36,26 @@ export function Logo({ name }: { name: string }) {
     </span>
   );
 }
+
+/**
+ * Rifaq.ai mark: the CMR bracket holding a single R, with one accent dot for ".ai".
+ * Same stroke language and draw-in animation as the monogram, so the two read as one family.
+ */
+export const AI_MARK = {
+  viewBox: "0 0 34 32",
+  bracket: MONOGRAM.bracket,
+  r: "M15.5 24V8H21a4 4 0 0 1 0 8h-5.5m3.7 0 4.8 8",
+  dot: { cx: 29, cy: 22.7, r: 1.9 },
+};
+
+export function AiMark({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox={AI_MARK.viewBox} aria-hidden="true" className={`monogram ${className}`}>
+      <g fill="none" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d={AI_MARK.bracket} pathLength={1} className="monogram-bracket stroke-accent" />
+        <path d={AI_MARK.r} pathLength={1} stroke="currentColor" className="monogram-line monogram-m" />
+      </g>
+      <circle {...AI_MARK.dot} className="ai-mark-dot fill-accent" />
+    </svg>
+  );
+}

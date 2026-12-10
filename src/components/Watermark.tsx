@@ -12,7 +12,7 @@ export function Watermark({ size = "sm" }: { size?: "sm" | "lg" }) {
     >
       <svg viewBox={MONOGRAM.viewBox} className={big ? "h-4 w-5" : "h-3 w-[15px]"}>
         <g fill="none" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d={MONOGRAM.bracket} stroke="#2fb8a6" />
+          <path d={MONOGRAM.bracket} stroke="#c8a25a" />
           <path d={MONOGRAM.m + MONOGRAM.r} stroke="currentColor" />
         </g>
       </svg>

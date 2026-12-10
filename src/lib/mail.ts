@@ -83,7 +83,7 @@ export async function sendPlainMail(to: string, subject: string, paragraphs: str
   const text = [...paragraphs, link && `${link.label}: ${link.href}`].filter(Boolean).join("\n\n");
   const html = `<div style="font:15px/1.55 system-ui,sans-serif;color:#111;max-width:560px">
 ${paragraphs.map((p) => `<p style="margin:0 0 14px">${esc(p)}</p>`).join("\n")}
-${link ? `<p><a href="${esc(link.href)}" style="display:inline-block;background:#0f766e;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">${esc(link.label)}</a></p>` : ""}
+${link ? `<p><a href="${esc(link.href)}" style="display:inline-block;background:#7b1e2b;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none">${esc(link.label)}</a></p>` : ""}
 </div>`;
   await transport.sendMail({ from: { name: "Portfolio dashboard", address: user }, to: line(to, 1000), subject: line(subject), text, html });
   console.info(`[mail] sent: ${line(subject, 60)}`);

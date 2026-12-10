@@ -15,10 +15,10 @@ export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
-const INK = "#0c0f15";
-const PAPER = "#e6e9ef";
+const INK = "#131110";
+const PAPER = "#ece6da";
 const MUTED = "#9aa3b2";
-const ACCENT = "#2fb8a6";
+const ACCENT = "#c8a25a";
 
 export default async function Image() {
   const { profile } = await getContent("en");
@@ -41,7 +41,7 @@ export default async function Image() {
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
             {skills.map((s) => (
-              <div key={s} style={{ display: "flex", fontSize: 22, padding: "8px 18px", borderRadius: 999, border: `2px solid #2a3140`, color: PAPER }}>
+              <div key={s} style={{ display: "flex", fontSize: 22, padding: "8px 18px", borderRadius: 999, border: `2px solid #3a332d`, color: PAPER }}>
                 {s}
               </div>
             ))}

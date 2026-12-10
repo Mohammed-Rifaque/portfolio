@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Monogram } from "@/components/Logo";
+import { AiMark } from "@/components/Logo";
 import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
 import { ArtifactPanel } from "./ArtifactPanel";
 
@@ -507,7 +507,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
       <aside className={`ai-side ${side ? "is-open" : ""}`} aria-label="Chats">
         <div className="flex items-center gap-2 px-3 pt-3">
           <button type="button" onClick={newChat} className="flex items-center gap-2 font-display text-lg font-semibold">
-            <Monogram className="h-7 w-9" />
+            <AiMark className="h-7 w-[1.9rem]" />
             Rifaq<span className="text-accent">.ai</span>
           </button>
         </div>
@@ -665,7 +665,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
         >
           {empty ? (
             <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
-              <Monogram className="ai-hero-mark h-14 w-[4.4rem]" />
+              <AiMark className="ai-hero-mark h-14 w-[3.7rem]" />
               <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{greeting(user.name)}</h1>
               <p className="mt-2 text-muted">Ask anything, attach files, or have me build something you can run and edit.</p>
               <div className="mt-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -696,7 +696,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                       title: "Playground",
                       type: "html",
                       done: true,
-                      code: `<!doctype html>\n<html>\n<head>\n  <style>\n    body { font-family: system-ui; display: grid; place-items: center; height: 100vh; margin: 0; background: #0c0f15; color: #e6e9ef; }\n    button { font-size: 1.2rem; padding: .6em 1.2em; border-radius: 999px; border: 0; background: #2fb8a6; color: #04201c; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <button onclick="this.textContent = 'Clicked ' + (++n) + '×'">Click me</button>\n  <script>let n = 0;</script>\n</body>\n</html>`,
+                      code: `<!doctype html>\n<html>\n<head>\n  <style>\n    body { font-family: system-ui; display: grid; place-items: center; height: 100vh; margin: 0; background: #131110; color: #ece6da; }\n    button { font-size: 1.2rem; padding: .6em 1.2em; border-radius: 999px; border: 0; background: #c8a25a; color: #131110; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <button onclick="this.textContent = 'Clicked ' + (++n) + '×'">Click me</button>\n  <script>let n = 0;</script>\n</body>\n</html>`,
                     })
                   }
                 >
@@ -775,7 +775,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                   );
                 return (
                   <div key={m.key} className="group mt-5 flex gap-3">
-                    <Monogram className={`mt-0.5 h-6 w-8 shrink-0 ${m.pending || (busy && isLast) ? "ai-think" : ""}`} />
+                    <AiMark className={`mt-0.5 h-6 w-[1.6rem] shrink-0 ${m.pending || (busy && isLast) ? "ai-think" : ""}`} />
                     <div className="min-w-0 flex-1">
                       {m.pending ? (
                         <p className="ai-thinking-text">{webOn ? "Searching the web and thinking…" : "Thinking…"}</p>

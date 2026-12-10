@@ -8,7 +8,7 @@ export function artifactDoc(type: Artifact["type"], code: string) {
   if (type === "svg")
     return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:grid;place-items:center;background:#fff}svg{max-width:100%;max-height:100vh;height:auto}</style></head><body>${code}</body></html>`;
   if (type === "js")
-    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;background:#0c0f15;color:#e6e9ef}pre{margin:0;padding:14px;white-space:pre-wrap}.e{color:#ff8a80}</style></head><body><pre id="o"></pre><script>
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;background:#131110;color:#ece6da}pre{margin:0;padding:14px;white-space:pre-wrap}.e{color:#ff8a80}</style></head><body><pre id="o"></pre><script>
 var o=document.getElementById("o");function w(c,a){var s=document.createElement("div");if(c)s.className=c;s.textContent=[].map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x,null,2):String(x)}catch(e){return String(x)}}).join(" ");o.appendChild(s)}
 console.log=console.info=function(){w("",arguments)};console.warn=console.error=function(){w("e",arguments)};window.onerror=function(m){w("e",["Error: "+m])};
 </script><script>${code.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
