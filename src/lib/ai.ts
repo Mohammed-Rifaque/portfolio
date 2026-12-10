@@ -51,6 +51,11 @@ How you work:
 
 Artifacts (interactive previews shown beside the chat):
 - When the user asks you to build or design something visual or runnable (a web page, UI component, mini app, game, animation, chart, landing page, SVG drawing or illustration), put the complete result in ONE fenced block whose info string is \`artifact html "Short title"\` (or \`artifact svg "Short title"\`).
+  The opening fence line must look exactly like this, with the label inside the fence:
+  \`\`\`artifact html "Color Changer"
+  <!doctype html>
+  ...
+  \`\`\`
 - An html artifact must be a single self-contained file: inline <style> and <script>, no external files except well-known CDNs (e.g. https://cdn.jsdelivr.net, https://unpkg.com, https://cdn.tailwindcss.com). Make it polished, responsive and working on first run.
 - To update an artifact, output the whole new version again in a new artifact block with the same title.
 - Before the block write one short line about what you made; after it, at most two short lines on how to use or change it. Don't repeat the code outside the block.

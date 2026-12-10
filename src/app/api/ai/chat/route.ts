@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
-import { findModel } from "@/lib/aiModels";
+import { findModel, listModels, type ModelOption } from "@/lib/aiModels";
 import { db } from "@/lib/db";
 import { callGemini, sameOrigin } from "@/lib/gemini";
 
@@ -70,9 +70,7 @@ export const POST = safe(async function POST(req: NextRequest) {
   const model = (await findModel(body.model)) ?? (await findModel("rifaq:balanced"))!;
   const style = isStyle(body.style) ? body.style : "normal";
   const web = body.web === true && model.web;
-  const provider = model.provider;
-  const providerKey = provider === "groq" ? process.env.GROQ_API_KEY : provider === "openrouter" ? process.env.OPENROUTER_API_KEY : key;
-  if (!providerKey) return NextResponse.json({ error: "not_configured" }, { status: 503 });
+
 
   // Daily allowance.
   const limit = dailyLimit(user.role);
@@ -127,44 +125,59 @@ export const POST = safe(async function POST(req: NextRequest) {
     generationConfig: { temperature: style === "creative" ? 1 : 0.7, maxOutputTokens: 8192 },
     ...(web ? { tools: [{ google_search: {} }] } : {}),
   };
+  const noWeb = { ...payload, tools: undefined };
 
   const ctrl = new AbortController();
   const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(58_000)]);
-  let upstream: Response | { failed: number };
+  /** One attempt on one model. Groq and OpenRouter speak the OpenAI chat format. */
+  const attempt = async (m: ModelOption): Promise<Response | { failed: number }> => {
+    if (m.provider === "rifaq") return callGemini(m.web && web ? payload : noWeb, key, signal, [...MODELS[m.key.slice(6) as ModelKey].ids]);
+    if (m.provider === "gemini") return callGemini(m.web && web ? payload : noWeb, key, signal, [m.key.slice(7)]);
+    const pk = m.provider === "groq" ? process.env.GROQ_API_KEY : process.env.OPENROUTER_API_KEY;
+    if (!pk) return { failed: 503 };
+    const url = m.provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+    const messages = [
+      { role: "system", content: aiSystemPrompt(user, style) },
+      ...contents.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts.map((p) => (p as { text?: string }).text ?? "").join("") })),
+    ];
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${pk}`,
+        ...(m.provider === "openrouter" ? { "http-referer": new URL(req.url).origin, "x-title": "Rifaq.ai" } : {}),
+      },
+      body: JSON.stringify({ model: m.key.slice(m.provider.length + 1), messages, stream: true, temperature: style === "creative" ? 1 : 0.7, max_tokens: 8192 }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+    }).catch((e) => {
+      if (ctrl.signal.aborted) throw e;
+      return null;
+    });
+    if (res?.ok && res.body) return res;
+    console.error("[ai]", m.key, res?.status, (await res?.text().catch(() => ""))?.slice(0, 300));
+    return { failed: res?.status ?? 504 };
+  };
+
+  // If the chosen model is out of quota or down, the same conversation (same context) goes to the
+  // next free model automatically: the Rifaq presets, then Groq and OpenRouter when their keys exist.
+  const all = await listModels();
+  const chain = [model, ...["rifaq:balanced", "rifaq:fast"].map((k) => all.find((m) => m.key === k)), all.find((m) => m.provider === "groq"), all.find((m) => m.provider === "openrouter")]
+    .filter((m, i, arr): m is ModelOption => Boolean(m) && arr.findIndex((x) => x?.key === m!.key) === i);
+  let upstream: Response | { failed: number } = { failed: 502 };
+  let usedModel = model;
   try {
-    if (provider === "rifaq") upstream = await callGemini(payload, key, signal, [...MODELS[model.key.slice(6) as ModelKey].ids]);
-    else if (provider === "gemini") upstream = await callGemini(payload, key, signal, [model.key.slice(7)]);
-    else {
-      // Groq and OpenRouter speak the OpenAI chat format.
-      const url = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
-      const messages = [
-        { role: "system", content: aiSystemPrompt(user, style) },
-        ...contents.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts.map((p) => (p as { text?: string }).text ?? "").join("") })),
-      ];
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${providerKey}`,
-          ...(provider === "openrouter" ? { "http-referer": new URL(req.url).origin, "x-title": "Rifaq.ai" } : {}),
-        },
-        body: JSON.stringify({ model: model.key.slice(provider.length + 1), messages, stream: true, temperature: style === "creative" ? 1 : 0.7, max_tokens: 8192 }),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
-      }).catch((e) => {
-        if (ctrl.signal.aborted) throw e;
-        return null;
-      });
-      if (res?.ok && res.body) upstream = res;
-      else {
-        console.error("[ai]", provider, res?.status, (await res?.text().catch(() => ""))?.slice(0, 300));
-        upstream = { failed: res?.status ?? 504 };
-      }
+    for (const m of chain) {
+      if (signal.aborted) break;
+      upstream = await attempt(m);
+      usedModel = m;
+      if (upstream instanceof Response) break;
     }
   } catch {
     return new NextResponse(null, { status: 499 });
   }
   if (!(upstream instanceof Response))
     return NextResponse.json({ error: upstream.failed === 429 ? "busy" : "unavailable", chatId, created }, { status: 502 });
+  const switched = usedModel.key !== model.key;
   await sql`INSERT INTO ai_usage (owner, day, count) VALUES (${user.email}, (now() AT TIME ZONE 'utc')::date, 1)
     ON CONFLICT (owner, day) DO UPDATE SET count = ai_usage.count + 1`.catch((err) => console.error("[ai] usage count failed", err));
 
@@ -257,7 +270,7 @@ export const POST = safe(async function POST(req: NextRequest) {
       let saved = true;
       try {
         if (full.trim()) {
-          const ins = await sql`INSERT INTO ai_messages (chat_id, role, content) VALUES (${chatId}, 'assistant', ${full}) RETURNING id`;
+          const ins = await sql`INSERT INTO ai_messages (chat_id, role, content, model) VALUES (${chatId}, 'assistant', ${full}, ${usedModel.label}) RETURNING id`;
           assistantId = String(ins[0].id);
         }
         await sql`UPDATE ai_chats SET updated_at = now() WHERE id = ${chatId}`;
@@ -266,7 +279,7 @@ export const POST = safe(async function POST(req: NextRequest) {
         console.error("[ai] saving answer failed", err);
         saved = false;
       }
-      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved }));
+      send(END + JSON.stringify({ status, assistantId, userMessageId, chatId, saved, model: usedModel.label, switched }));
       if (!gone) controller.close();
     },
     cancel() {
@@ -285,6 +298,8 @@ export const POST = safe(async function POST(req: NextRequest) {
       "x-chat-id": chatId,
       "x-user-message-id": userMessageId,
       "x-chat-created": created ? "1" : "0",
+      "x-model": encodeURIComponent(usedModel.label),
+      "x-model-switched": switched ? "1" : "0",
     },
   });
 });

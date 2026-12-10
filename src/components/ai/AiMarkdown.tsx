@@ -10,8 +10,24 @@ export type Artifact = { key: string; title: string; type: "html" | "svg" | "js"
  * Pulls ```artifact html "Title"``` blocks out of a reply (also while one is still streaming) and
  * leaves a small placeholder block the renderer turns into a card.
  */
+/** Rewrites the looser forms models sometimes use into the canonical artifact fence. */
+export function normalizeArtifacts(md: string) {
+  return md
+    // Models sometimes put the label on its own line before a normal fence: artifact html "Title" + ```html
+    .replace(/(^|\n)[ \t]*[`*_]*artifact[ \t]+(html|svg)[ \t]*("[^"\n]*")?[`*_]*[ \t]*\n+```[\w-]*[ \t]*\n/gi, (_m, pre, type, title) => `${pre}\`\`\`artifact ${type.toLowerCase()} ${title ?? ""}\n`)
+    // A whole HTML document in a plain html block is an artifact too, titled from its <title>.
+    .replace(/(^|\n)```html[ \t]*\n(?=[ \t]*(<!doctype html|<html))/gi, (_m, pre, _d, off: number, all: string) => {
+      const title = /<title>([^<]{1,60})<\/title>/i.exec(all.slice(off, off + 3000))?.[1]?.trim().replace(/"/g, "'") ?? "Web page";
+      return `${pre}\`\`\`artifact html "${title}"\n`;
+    });
+}
+
+/** How many artifacts have started in a (possibly still streaming) reply. */
+export const countArtifacts = (md: string) => (normalizeArtifacts(md).match(/```artifact[ \t]+(html|svg)/g) ?? []).length;
+
 export function splitArtifacts(md: string, msgKey: string): { md: string; artifacts: Artifact[] } {
   const artifacts: Artifact[] = [];
+  md = normalizeArtifacts(md);
   const re = /```artifact[ \t]+(html|svg)[ \t]*(?:"([^"\n]*)")?[^\n]*\n([\s\S]*?)(\n```[ \t]*(?=\n|$)|$)/g;
   const out = md.replace(re, (_m, type: "html" | "svg", title: string | undefined, code: string, close: string) => {
     const i = artifacts.length;

@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Monogram } from "@/components/Logo";
-import { AiMarkdown, splitArtifacts, type Artifact } from "./AiMarkdown";
+import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
 import { ArtifactPanel } from "./ArtifactPanel";
 
 type StoredFile = { name: string; type: string; size: number; text?: string };
 type PendingFile = StoredFile & { data?: string; preview?: string };
-type Msg = { key: string; id?: string; role: "user" | "assistant"; content: string; attachments: StoredFile[]; status?: string; pending?: boolean };
+type Msg = { key: string; id?: string; role: "user" | "assistant"; content: string; attachments: StoredFile[]; status?: string; pending?: boolean; model?: string };
 type ChatRow = { id: string; title: string; pinned: boolean; updated_at: string };
 type ModelOpt = { key: string; label: string; hint: string; group: string; vision: boolean; web: boolean };
 
@@ -164,7 +164,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
       }
       const j = await r.json();
       setChatId(id);
-      setMsgs(j.messages.map((m: { id: string; role: Msg["role"]; content: string; attachments: StoredFile[] }) => ({ key: `m${m.id}`, id: m.id, role: m.role, content: m.content, attachments: m.attachments ?? [] })));
+      setMsgs(j.messages.map((m: { id: string; role: Msg["role"]; content: string; attachments: StoredFile[]; model?: string | null }) => ({ key: `m${m.id}`, id: m.id, role: m.role, content: m.content, attachments: m.attachments ?? [], model: m.model ?? undefined })));
       history.replaceState(null, "", `/ai?c=${id}`);
       stick.current = true;
     } finally {
@@ -301,6 +301,10 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
         return;
       }
       const userId = r.headers.get("x-user-message-id") || undefined;
+      const usedModel = decodeURIComponent(r.headers.get("x-model") || "");
+      update((m) => ({ ...m, model: usedModel || undefined }));
+      if (r.headers.get("x-model-switched") === "1")
+        setError(`${current?.label ?? "That model"} is out of quota or busy, so ${usedModel} answered instead, with the same chat context.`);
       if (newId && newId !== chatId) {
         setChatId(newId);
         history.replaceState(null, "", `/ai?c=${newId}`);
@@ -319,7 +323,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
         update((m) => ({ ...m, content: text, pending: false }));
         // Open an artifact in the panel as soon as one starts streaming.
         // Count openings, not parsed blocks: the title line may not have finished arriving yet.
-        const opened = (text.match(/```artifact[ \t]+(html|svg)/g) ?? []).length;
+        const opened = countArtifacts(text);
         if (opened > followed) {
           followed = opened;
           setRunArtifact(null);
@@ -792,6 +796,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                         />
                       )}
                       {m.status === "stopped" && <p className="mt-1 text-xs text-muted">Stopped.</p>}
+                      {m.status === "interrupted" && <p className="mt-1 text-xs text-muted">Interrupted: this answer is incomplete.</p>}
                       {m.status === "cut" && <p className="mt-1 text-xs text-muted">The answer hit its length limit. Say “continue” for the rest.</p>}
                       {!m.pending && !(busy && isLast) && (m.content || m.status === "error") && (
                         <div className="ai-actions justify-start">
@@ -816,6 +821,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                             </button>
                           )}
                           {idx === msgs.length - 1 && m.status === "error" && <span className="text-xs text-muted">No answer</span>}
+                          {m.model && <span className="ms-auto self-center px-1 text-[11px] text-muted">{m.model}</span>}
                         </div>
                       )}
                     </div>

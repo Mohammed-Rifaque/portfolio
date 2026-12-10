@@ -19,7 +19,7 @@ async function owned(id: string) {
 export const GET = safe(async function GET(_req: NextRequest, { params }: Ctx) {
   const r = await owned((await params).id);
   if (r.error) return r.error;
-  const messages = await r.sql`SELECT id, role, content, attachments, created_at FROM ai_messages
+  const messages = await r.sql`SELECT id, role, content, attachments, model, created_at FROM ai_messages
     WHERE chat_id = ${r.chat.id} ORDER BY id`;
   return NextResponse.json({ chat: r.chat, messages: messages.map((m) => ({ ...m, id: String(m.id) })) });
 });

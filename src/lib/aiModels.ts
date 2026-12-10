@@ -36,7 +36,7 @@ async function gemini(): Promise<ModelOption[]> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return [];
   const j = await json("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { "x-goog-api-key": key });
-  const skip = /embed|tts|image|imagen|veo|live|audio|native|robotics|computer-use|aqa|learnlm|lyria|nano-banana/i;
+  const skip = /embed|tts|transcribe|custom-?tools|image|imagen|veo|live|audio|native|robotics|computer-use|aqa|learnlm|lyria|nano-banana/i;
   return (j.models ?? [])
     .filter((m: { name: string; supportedGenerationMethods?: string[] }) =>
       m.supportedGenerationMethods?.includes("generateContent") && /^models\/(gemini|gemma)/.test(m.name) && !skip.test(m.name))

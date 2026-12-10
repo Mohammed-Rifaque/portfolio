@@ -50,6 +50,7 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     role TEXT NOT NULL CHECK (role IN ('user','assistant')), content TEXT NOT NULL,
     attachments JSONB NOT NULL DEFAULT '[]'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   await sql`CREATE INDEX IF NOT EXISTS ai_messages_chat_idx ON ai_messages (chat_id, id)`;
+  await sql`ALTER TABLE ai_messages ADD COLUMN IF NOT EXISTS model TEXT`; // which model wrote an answer
   await sql`CREATE TABLE IF NOT EXISTS ai_usage (
     owner TEXT NOT NULL, day DATE NOT NULL, count INT NOT NULL DEFAULT 0, PRIMARY KEY (owner, day))`;
   // Extra details for spam handling (contact-form senders only; page visitors stay anonymous).
