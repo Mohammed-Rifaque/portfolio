@@ -287,3 +287,23 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
       .sort(byOrder),
   };
 }
+
+/** Every theme in Contentful, as ready-to-inject CSS (used by the Rifaq.ai theme picker). */
+export const listThemes = cache(async (): Promise<{ name: string; css: string }[]> => {
+  if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) return [];
+  try {
+    const client = createClient({ space: CONTENTFUL_SPACE_ID, environment: CONTENTFUL_ENVIRONMENT || "master", accessToken: CONTENTFUL_ACCESS_TOKEN });
+    const res = await client.getEntries({ content_type: "theme", limit: 30 });
+    return res.items
+      .map((e) => {
+        const x = f(e as Entry<EntrySkeletonType>);
+        const theme: Partial<Theme> = {};
+        for (const k of THEME_KEYS) if (str(x[k])) theme[k] = str(x[k]);
+        return { name: str(x.name), css: themeCss(theme) };
+      })
+      .filter((x) => x.name && x.css)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [];
+  }
+});

@@ -1,11 +1,13 @@
 "use client";
 
+import { Add, ArrowUp, Asleep, Attachment, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, PinFilled, StopFilledAlt } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiMark } from "@/components/Logo";
 import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
 import { ArtifactPanel } from "./ArtifactPanel";
+import { AI_LANGS, aiT, isAiLang, type AiKey, type AiLang } from "@/lib/aiI18n";
 
 type StoredFile = { name: string; type: string; size: number; text?: string };
 type PendingFile = StoredFile & { data?: string; preview?: string };
@@ -15,28 +17,22 @@ type ModelOpt = { key: string; label: string; hint: string; group: string; visio
 
 const END = "\u001E";
 const STYLES = [
-  { key: "normal", label: "Normal" },
-  { key: "concise", label: "Concise" },
-  { key: "explanatory", label: "Explanatory" },
-  { key: "formal", label: "Formal" },
-  { key: "creative", label: "Creative" },
+  { key: "normal", label: "sNormal" },
+  { key: "concise", label: "sConcise" },
+  { key: "explanatory", label: "sExplanatory" },
+  { key: "formal", label: "sFormal" },
+  { key: "creative", label: "sCreative" },
 ] as const;
-const IDEAS = [
-  { t: "Build a tiny synth", p: "Build a playable synthesizer in one HTML page: my keyboard keys play notes, with a waveform picker and a live oscilloscope." },
-  { t: "Learn by running code", p: "Explain JavaScript closures like I'm new to coding, with a small example I can run and change." },
-  { t: "Design a landing page", p: "Design a modern landing page for a specialty coffee shop in Chennai, with a menu section and a booking form." },
-  { t: "Draw something", p: "Draw an SVG illustration of a lighthouse at sunset with soft gradients and birds." },
-  { t: "Plan a trip", p: "Plan a 3-day budget trip to Doha: day-by-day, with rough costs in QAR." },
-  { t: "Make a game", p: "Make a small browser game: a snake game with neon visuals, sound effects, and a high score saved locally." },
-];
+const IDEAS = [1, 2, 3, 4, 5, 6].map((n) => ({ t: `i${n}` as AiKey, p: `p${n}` as AiKey }));
+const GROUPS: Record<string, AiKey> = { Pinned: "pinned", Today: "today", "Previous 7 days": "prev7", "Previous 30 days": "prev30", Older: "older" };
 const TEXT_EXT = /\.(txt|md|csv|tsv|json|js|jsx|ts|tsx|css|scss|html|xml|yml|yaml|py|java|kt|go|rs|rb|php|c|h|cpp|cs|swift|sql|sh|env\.example|log)$/i;
 const MAX_IMG = 3 * 1024 * 1024;
 const MAX_INLINE_TOTAL = 4_000_000; // base64 characters per message, under the server limit
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-function greeting(name: string) {
+function greeting(name: string, t: (k: AiKey) => string) {
   const h = new Date().getHours();
-  const part = h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const part = t(h < 5 ? "late" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
   return `${part}, ${name.split(" ")[0]}`;
 }
 
@@ -88,8 +84,13 @@ type Recognition = {
   onerror: ((e: { error: string }) => void) | null;
 };
 
-export function AiApp({ user, limit, models }: { user: { name: string; email: string }; limit: number; models: ModelOpt[] }) {
+export function AiApp({ user, limit, models, themes = [] }: { user: { name: string; email: string }; limit: number; models: ModelOpt[]; themes?: { name: string; css: string }[] }) {
   const router = useRouter();
+  const [lang, setLang] = useState<AiLang>("en");
+  const [themeName, setThemeName] = useState("");
+  const [dark, setDark] = useState(false);
+  const t = useMemo(() => aiT(lang), [lang]);
+  const themeCss = themes.find((x) => x.name === themeName)?.css ?? "";
   const [chats, setChats] = useState<ChatRow[]>([]);
   const [usage, setUsage] = useState({ used: 0, limit });
   const [chatId, setChatId] = useState<string | null>(null);
@@ -129,7 +130,11 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
       if (p.model && models.some((m) => m.key === p.model)) setModel(p.model);
       if (p.style) setStyle(p.style);
       if (typeof p.web === "boolean") setWeb(p.web);
+      const l = localStorage.getItem("rifaq-ai-lang");
+      if (isAiLang(l)) setLang(l);
+      setThemeName(localStorage.getItem("rifaq-ai-theme") || "");
     } catch {}
+    setDark(document.documentElement.dataset.theme === "dark");
   }, [models]);
   useEffect(() => {
     try {
@@ -178,6 +183,11 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
     if (c) openChat(c);
   }, [loadChats, openChat]);
   /* eslint-enable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = AI_LANGS.find((l) => l.code === lang && "rtl" in l) ? "rtl" : "ltr";
+  }, [lang]);
+  const voiceLang = AI_LANGS.find((l) => l.code === lang)?.voice ?? "en-US";
 
   // Search (debounced).
   useEffect(() => {
@@ -267,6 +277,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
           text: opts.text,
           attachments: opts.files.map(({ name, type, size, text, data }) => ({ name, type, size, ...(text != null ? { text } : { data }) })),
           model,
+          lang,
           style,
           web: webOn,
           editFrom: opts.editFrom,
@@ -414,7 +425,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
     const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition;
     if (!Ctor) return setError("Voice input isn't supported in this browser. Try Chrome or Edge.");
     const rec = new Ctor();
-    rec.lang = navigator.language || "en-US";
+    rec.lang = lang === "en" ? navigator.language || "en-US" : voiceLang;
     rec.interimResults = true;
     rec.continuous = true;
     const base = input ? `${input.trimEnd()} ` : "";
@@ -458,6 +469,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
     parts.forEach((p, i) => {
       const u = new SpeechSynthesisUtterance(p.trim());
       u.rate = 1.03;
+      if (lang !== "en") u.lang = voiceLang;
       if (i === parts.length - 1) u.onend = () => setSpeakingKey(null);
       speechSynthesis.speak(u);
     });
@@ -502,6 +514,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
         if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
       }}
     >
+      {themeCss && <style>{themeCss}</style>}
       {/* ── Sidebar: saved chats ─────────────────────────────── */}
       {side && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSide(false)} />}
       <aside className={`ai-side ${side ? "is-open" : ""}`} aria-label="Chats">
@@ -513,20 +526,20 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
         </div>
         <div className="grid gap-2 p-3">
           <button type="button" onClick={newChat} className="ai-new">
-            <span aria-hidden="true">＋</span> New chat
+            <Add className="h-4 w-4" aria-hidden="true" /> {t("newChat")}
             <kbd className="ms-auto">⇧⌘O</kbd>
           </button>
           <label className="relative block">
-            <span className="sr-only">Search chats</span>
-            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats…" className="ai-search" />
+            <span className="sr-only">{t("search")}</span>
+            <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="ai-search" />
             <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2">⌘K</kbd>
           </label>
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          {!chats.length && <p className="px-3 py-6 text-center text-sm text-muted">{q ? "No chats match." : "Your chats will appear here."}</p>}
+          {!chats.length && <p className="px-3 py-6 text-center text-sm text-muted">{q ? t("noMatch") : t("empty")}</p>}
           {groups.map(([g, list]) => (
             <div key={g} className="mt-3">
-              <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">{g}</p>
+              <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted">{GROUPS[g] ? t(GROUPS[g]) : g}</p>
               <ul>
                 {list.map((c) => (
                   <li key={c.id} className={`ai-row ${c.id === chatId ? "is-active" : ""}`}>
@@ -553,32 +566,32 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                       <span className="flex flex-1 items-center gap-2 px-2 py-1.5 text-sm">
                         Delete?
                         <button type="button" className="ai-chip ai-chip-danger" onClick={() => deleteChat(c.id)}>
-                          Delete
+                          {t("del")}
                         </button>
                         <button type="button" className="ai-chip" onClick={() => setConfirmDel(null)}>
-                          Cancel
+                          {t("cancel")}
                         </button>
                       </span>
                     ) : (
                       <>
                         <button type="button" className="min-w-0 flex-1 truncate px-3 py-2 text-start text-sm" onClick={() => openChat(c.id)} title={c.title}>
-                          {c.pinned && <span className="me-1 text-accent" aria-label="Pinned">•</span>}
+                          {c.pinned && <PinFilled className="me-1 inline h-3 w-3 text-accent" aria-label="Pinned" />}
                           {c.title}
                         </button>
                         <span className="relative">
                           <button type="button" className="ai-row-more" aria-label={`Options for ${c.title}`} aria-expanded={menuFor === c.id} onClick={() => setMenuFor(menuFor === c.id ? null : c.id)}>
-                            ⋯
+                            <OverflowMenuHorizontal className="h-4 w-4" aria-hidden="true" />
                           </button>
                           {menuFor === c.id && (
                             <span role="menu" className="ai-menu" onMouseLeave={() => setMenuFor(null)}>
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), setRenaming({ id: c.id, title: c.title }))}>
-                                Rename
+                                {t("rename")}
                               </button>
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { pinned: !c.pinned }))}>
-                                {c.pinned ? "Unpin" : "Pin"}
+                                {c.pinned ? t("unpin") : t("pin")}
                               </button>
                               <button role="menuitem" type="button" className="text-red-500" onClick={() => (setMenuFor(null), setConfirmDel(c.id))}>
-                                Delete
+                                {t("del")}
                               </button>
                             </span>
                           )}
@@ -597,32 +610,77 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
           </div>
           <p className="flex items-center justify-between">
             <span>
-              {usage.used} / {usage.limit} messages today
+              {t("usage", { used: usage.used, limit: usage.limit })}
             </span>
-            <button
+<button
               type="button"
-              className="ai-chip"
+              className="ai-icon-btn"
+              aria-label={t("mode")}
+              title={t("mode")}
               onClick={() => {
-                const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-                document.documentElement.dataset.theme = t;
+                const next = !dark;
+                document.documentElement.dataset.theme = next ? "dark" : "light";
+                setDark(next);
                 try {
-                  localStorage.setItem("theme", t);
+                  localStorage.setItem("theme", next ? "dark" : "light");
                 } catch {}
               }}
             >
-              Theme
+              {dark ? <Light className="h-4 w-4" aria-hidden="true" /> : <Asleep className="h-4 w-4" aria-hidden="true" />}
             </button>
           </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <select
+              aria-label={t("language")}
+              title={t("language")}
+              className="ai-select w-full"
+              value={lang}
+              onChange={(e) => {
+                const l = e.target.value as AiLang;
+                setLang(l);
+                try {
+                  localStorage.setItem("rifaq-ai-lang", l);
+                } catch {}
+              }}
+            >
+              {AI_LANGS.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={t("theme")}
+              title={t("theme")}
+              className="ai-select w-full"
+              value={themeName}
+              onChange={(e) => {
+                setThemeName(e.target.value);
+                try {
+                  localStorage.setItem("rifaq-ai-theme", e.target.value);
+                } catch {}
+              }}
+            >
+              <option value="">
+                {t("theme")}: {t("siteDefault")}
+              </option>
+              {themes.map((x) => (
+                <option key={x.name} value={x.name}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <p className="mt-2 flex items-center justify-between gap-2">
             <span className="truncate" title={user.email}>
               {user.name}
             </span>
             <span className="flex gap-2">
               <Link className="hover:text-accent" href="/">
-                Portfolio
+                {t("portfolio")}
               </Link>
               <Link className="hover:text-accent" href="/api/auth/signout" prefetch={false}>
-                Sign out
+                {t("signOut")}
               </Link>
             </span>
           </p>
@@ -633,11 +691,11 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
       <main className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line/60 px-3">
           <button type="button" className="ai-icon-btn md:hidden" aria-label="Open chats" onClick={() => setSide(true)}>
-            ☰
+            <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
-          <p className="min-w-0 flex-1 truncate text-sm font-medium">{title ?? (msgs.length ? "New chat" : "")}</p>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{title ?? (msgs.length ? t("newChat") : "")}</p>
           <label className="sr-only" htmlFor="ai-model">
-            Model
+            {t("model")}
           </label>
           <select id="ai-model" value={model} onChange={(e) => setModel(e.target.value)} className="ai-select max-w-[11rem] sm:max-w-[16rem]" title={current?.hint}>
             {modelGroups.map(([g, list]) => (
@@ -650,8 +708,8 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
               </optgroup>
             ))}
           </select>
-          <button type="button" className="ai-icon-btn" aria-label="New chat" onClick={newChat}>
-            ✎
+          <button type="button" className="ai-icon-btn" aria-label={t("newChat")} onClick={newChat}>
+            <Edit className="h-4 w-4" aria-hidden="true" />
           </button>
         </header>
 
@@ -666,8 +724,8 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
           {empty ? (
             <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
               <AiMark className="ai-hero-mark h-14 w-[3.7rem]" />
-              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{greeting(user.name)}</h1>
-              <p className="mt-2 text-muted">Ask anything, attach files, or have me build something you can run and edit.</p>
+              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{greeting(user.name, t)}</h1>
+              <p className="mt-2 text-muted">{t("sub")}</p>
               <div className="mt-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {IDEAS.map((i, n) => (
                   <button
@@ -676,17 +734,17 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                     style={{ "--i": n } as React.CSSProperties}
                     className="ai-idea"
                     onClick={() => {
-                      setInput(i.p);
+                      setInput(t(i.p));
                       requestAnimationFrame(() => inputRef.current?.focus());
                     }}
                   >
-                    <span className="font-medium text-text">{i.t}</span>
-                    <span className="mt-1 line-clamp-2 text-xs text-muted">{i.p}</span>
+                    <span className="font-medium text-text">{t(i.t)}</span>
+                    <span className="mt-1 line-clamp-2 text-xs text-muted">{t(i.p)}</span>
                   </button>
                 ))}
               </div>
               <p className="mt-6 text-xs text-muted">
-                Tip: say <em>“build…”</em> or <em>“draw…”</em> to get a live artifact, or open a{" "}
+                {t("tip")}{" "}
                 <button
                   type="button"
                   className="text-accent underline underline-offset-2"
@@ -696,18 +754,18 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                       title: "Playground",
                       type: "html",
                       done: true,
-                      code: `<!doctype html>\n<html>\n<head>\n  <style>\n    body { font-family: system-ui; display: grid; place-items: center; height: 100vh; margin: 0; background: #131110; color: #ece6da; }\n    button { font-size: 1.2rem; padding: .6em 1.2em; border-radius: 999px; border: 0; background: #c8a25a; color: #131110; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <button onclick="this.textContent = 'Clicked ' + (++n) + '×'">Click me</button>\n  <script>let n = 0;</script>\n</body>\n</html>`,
+                      code: `<!doctype html>\n<html>\n<head>\n  <style>\n    body { font-family: system-ui; display: grid; place-items: center; height: 100vh; margin: 0; background: #0f1012; color: #edeae4; }\n    button { font-size: 1.2rem; padding: .6em 1.2em; border-radius: 999px; border: 0; background: #d9bc82; color: #0f1012; cursor: pointer; }\n  </style>\n</head>\n<body>\n  <button onclick="this.textContent = 'Clicked ' + (++n) + '×'">Click me</button>\n  <script>let n = 0;</script>\n</body>\n</html>`,
                     })
                   }
                 >
-                  blank code playground
+                  {t("tipLink")}
                 </button>
                 .
               </p>
             </div>
           ) : (
             <div className="mx-auto max-w-3xl px-4 pb-6 pt-4">
-              {loadingChat && <p className="py-10 text-center text-sm text-muted">Opening chat…</p>}
+              {loadingChat && <p className="py-10 text-center text-sm text-muted">{t("opening")}</p>}
               {msgs.map((m, idx) => {
                 const isLast = m.key === lastAssistant?.key;
                 if (m.role === "user")
@@ -730,7 +788,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                           />
                           <span className="mt-1 flex justify-end gap-1.5">
                             <button type="button" className="ai-chip" onClick={() => setEditing(null)}>
-                              Cancel
+                              {t("cancel")}
                             </button>
                             <button type="submit" className="ai-chip ai-chip-accent" disabled={busy}>
                               Save & send
@@ -747,7 +805,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                                   <img key={i} src={(f as PendingFile).preview} alt={f.name} className="h-24 rounded-xl border border-line object-cover" />
                                 ) : (
                                   <span key={i} className="ai-file">
-                                    {f.type.startsWith("image/") ? "🖼" : f.type === "application/pdf" ? "📄" : "📎"} {f.name}
+                                    {f.type.startsWith("image/") ? <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /> : f.type === "application/pdf" ? <DocumentPdf className="h-3.5 w-3.5" aria-hidden="true" /> : <Document className="h-3.5 w-3.5" aria-hidden="true" />} {f.name}
                                   </span>
                                 ),
                               )}
@@ -756,16 +814,16 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                           {m.content && <div className="ai-user-bubble">{m.content}</div>}
                           <div className="ai-actions">
                             <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
-                              Copy
+                              {t("copy")}
                             </button>
                             {m.id && !busy && (
                               <button type="button" onClick={() => setEditing({ id: m.id!, text: m.content })}>
-                                Edit
+                                {t("edit")}
                               </button>
                             )}
                             {m.id && !busy && (
                               <button type="button" onClick={() => fork(m.id)} title="Start a new chat from this point">
-                                Fork
+                                {t("fork")}
                               </button>
                             )}
                           </div>
@@ -778,7 +836,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                     <AiMark className={`mt-0.5 h-6 w-[1.6rem] shrink-0 ${m.pending || (busy && isLast) ? "ai-think" : ""}`} />
                     <div className="min-w-0 flex-1">
                       {m.pending ? (
-                        <p className="ai-thinking-text">{webOn ? "Searching the web and thinking…" : "Thinking…"}</p>
+                        <p className="ai-thinking-text">{webOn ? t("searching") : t("thinking")}</p>
                       ) : (
                         <AiMarkdown
                           text={m.content}
@@ -795,32 +853,32 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                           }}
                         />
                       )}
-                      {m.status === "stopped" && <p className="mt-1 text-xs text-muted">Stopped.</p>}
-                      {m.status === "interrupted" && <p className="mt-1 text-xs text-muted">Interrupted: this answer is incomplete.</p>}
-                      {m.status === "cut" && <p className="mt-1 text-xs text-muted">The answer hit its length limit. Say “continue” for the rest.</p>}
+                      {m.status === "stopped" && <p className="mt-1 text-xs text-muted">{t("stopped")}</p>}
+                      {m.status === "interrupted" && <p className="mt-1 text-xs text-muted">{t("interrupted")}</p>}
+                      {m.status === "cut" && <p className="mt-1 text-xs text-muted">{t("cut")}</p>}
                       {!m.pending && !(busy && isLast) && (m.content || m.status === "error") && (
                         <div className="ai-actions justify-start">
                           {m.content && (
                             <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
-                              Copy
+                              {t("copy")}
                             </button>
                           )}
                           {m.content && (
                             <button type="button" onClick={() => speak(m)}>
-                              {speakingKey === m.key ? "Stop reading" : "Read aloud"}
+                              {speakingKey === m.key ? t("stopReading") : t("readAloud")}
                             </button>
                           )}
                           {isLast && chatId && (
                             <button type="button" onClick={() => send({ text: "", files: [], regenerate: true })}>
-                              Regenerate
+                              {t("regenerate")}
                             </button>
                           )}
                           {m.id && (
                             <button type="button" onClick={() => fork(m.id)} title="Start a new chat from this answer">
-                              Fork from here
+                              {t("forkHere")}
                             </button>
                           )}
-                          {idx === msgs.length - 1 && m.status === "error" && <span className="text-xs text-muted">No answer</span>}
+                          {idx === msgs.length - 1 && m.status === "error" && <span className="text-xs text-muted">{t("noAnswer")}</span>}
                           {m.model && <span className="ms-auto self-center px-1 text-[11px] text-muted">{m.model}</span>}
                         </div>
                       )}
@@ -839,7 +897,7 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
               <p role="alert" className="mb-2 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
                 <span className="flex-1">{error}</span>
                 <button type="button" className="text-muted hover:text-text" aria-label="Dismiss" onClick={() => setError(null)}>
-                  ✕
+                  <Close className="h-4 w-4" aria-hidden="true" />
                 </button>
               </p>
             )}
@@ -858,25 +916,25 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={f.preview} alt="" className="h-6 w-6 rounded object-cover" />
                       ) : (
-                        <span aria-hidden="true">{f.type === "application/pdf" ? "📄" : "📎"}</span>
+                        <span className="inline-flex">{f.type.startsWith("image/") ? <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /> : f.type === "application/pdf" ? <DocumentPdf className="h-3.5 w-3.5" aria-hidden="true" /> : <Document className="h-3.5 w-3.5" aria-hidden="true" />}</span>
                       )}
                       <span className="max-w-40 truncate">{f.name}</span>
                       <button type="button" aria-label={`Remove ${f.name}`} onClick={() => setFiles((x) => x.filter((_, k) => k !== i))}>
-                        ✕
+                        <Close className="h-3 w-3" aria-hidden="true" />
                       </button>
                     </span>
                   ))}
                 </div>
               )}
               <label htmlFor="ai-input" className="sr-only">
-                Message Rifaq.ai
+                {t("placeholder")}
               </label>
               <textarea
                 id="ai-input"
                 ref={inputRef}
                 value={input}
                 rows={1}
-                placeholder={listening ? "Listening…" : "Message Rifaq.ai"}
+                placeholder={listening ? t("listening") : t("placeholder")}
                 onChange={(e) => {
                   setInput(e.target.value);
                   const el = e.currentTarget;
@@ -900,8 +958,8 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
               />
               <div className="flex items-center gap-1 px-2 pb-2">
                 <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,text/*,.md,.csv,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.java,.go,.rs,.sql,.yml,.yaml,.sh" onChange={(e) => e.target.files && (addFiles(e.target.files), (e.target.value = ""))} />
-                <button type="button" className="ai-icon-btn" aria-label="Attach files" title="Attach images, PDFs or code files" onClick={() => fileRef.current?.click()}>
-                  📎
+                <button type="button" className="ai-icon-btn" aria-label={t("attach")} title="Attach images, PDFs or code files" onClick={() => fileRef.current?.click()}>
+                  <Attachment className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -911,34 +969,34 @@ export function AiApp({ user, limit, models }: { user: { name: string; email: st
                   title={current?.web ? "Search the web for up-to-date answers" : "Web search works with Gemini models"}
                   onClick={() => setWeb((w) => !w)}
                 >
-                  🌐<span className="ms-1 hidden text-xs sm:inline">Web</span>
+                  <Globe className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs sm:inline">{t("web")}</span>
                 </button>
                 <label className="sr-only" htmlFor="ai-style">
-                  Response style
+                  {t("style")}
                 </label>
-                <select id="ai-style" value={style} onChange={(e) => setStyle(e.target.value)} className="ai-select" title="Response style">
+                <select id="ai-style" value={style} onChange={(e) => setStyle(e.target.value)} className="ai-select" title={t("style")}>
                   {STYLES.map((s) => (
                     <option key={s.key} value={s.key}>
-                      {s.label}
+                      {t(s.label)}
                     </option>
                   ))}
                 </select>
                 <span className="flex-1" />
-                <button type="button" className={`ai-icon-btn ${listening ? "is-on ai-rec" : ""}`} aria-pressed={listening} aria-label={listening ? "Stop voice input" : "Voice input"} onClick={toggleMic}>
-                  🎙
+                <button type="button" className={`ai-icon-btn ${listening ? "is-on ai-rec" : ""}`} aria-pressed={listening} aria-label={listening ? t("stopVoice") : t("voice")} onClick={toggleMic}>
+                  {listening ? <MicrophoneFilled className="h-4 w-4" aria-hidden="true" /> : <Microphone className="h-4 w-4" aria-hidden="true" />}
                 </button>
                 {busy ? (
-                  <button type="button" className="ai-send" aria-label="Stop answering" onClick={() => abortRef.current?.abort()}>
-                    ■
+                  <button type="button" className="ai-send" aria-label={t("stop")} onClick={() => abortRef.current?.abort()}>
+                    <StopFilledAlt className="h-4 w-4" aria-hidden="true" />
                   </button>
                 ) : (
-                  <button type="submit" className="ai-send" aria-label="Send" disabled={!input.trim() && !files.length}>
-                    ↑
+                  <button type="submit" className="ai-send" aria-label={t("send")} disabled={!input.trim() && !files.length}>
+                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
             </form>
-            <p className="mt-1.5 text-center text-[11px] text-muted">Rifaq.ai can make mistakes. Check important info.</p>
+            <p className="mt-1.5 text-center text-[11px] text-muted">{t("disclaimer")}</p>
           </div>
         </div>
       </main>

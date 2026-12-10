@@ -1,10 +1,11 @@
 "use client";
 
+import { Application, Checkmark, Code, Copy, Image as ImageIcon, PlayFilledAlt } from "@carbon/icons-react";
 import { memo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-export type Artifact = { key: string; title: string; type: "html" | "svg" | "js"; code: string; done: boolean };
+export type Artifact = { key: string; title: string; type: "html" | "svg" | "js" | "react"; code: string; done: boolean };
 
 /**
  * Pulls ```artifact html "Title"``` blocks out of a reply (also while one is still streaming) and
@@ -14,7 +15,7 @@ export type Artifact = { key: string; title: string; type: "html" | "svg" | "js"
 export function normalizeArtifacts(md: string) {
   return md
     // Models sometimes put the label on its own line before a normal fence: artifact html "Title" + ```html
-    .replace(/(^|\n)[ \t]*[`*_]*artifact[ \t]+(html|svg)[ \t]*("[^"\n]*")?[`*_]*[ \t]*\n+```[\w-]*[ \t]*\n/gi, (_m, pre, type, title) => `${pre}\`\`\`artifact ${type.toLowerCase()} ${title ?? ""}\n`)
+    .replace(/(^|\n)[ \t]*[`*_]*artifact[ \t]+(html|svg|react)[ \t]*("[^"\n]*")?[`*_]*[ \t]*\n+```[\w-]*[ \t]*\n/gi, (_m, pre, type, title) => `${pre}\`\`\`artifact ${type.toLowerCase()} ${title ?? ""}\n`)
     // A whole HTML document in a plain html block is an artifact too, titled from its <title>.
     .replace(/(^|\n)```html[ \t]*\n(?=[ \t]*(<!doctype html|<html))/gi, (_m, pre, _d, off: number, all: string) => {
       const title = /<title>([^<]{1,60})<\/title>/i.exec(all.slice(off, off + 3000))?.[1]?.trim().replace(/"/g, "'") ?? "Web page";
@@ -23,21 +24,21 @@ export function normalizeArtifacts(md: string) {
 }
 
 /** How many artifacts have started in a (possibly still streaming) reply. */
-export const countArtifacts = (md: string) => (normalizeArtifacts(md).match(/```artifact[ \t]+(html|svg)/g) ?? []).length;
+export const countArtifacts = (md: string) => (normalizeArtifacts(md).match(/```artifact[ \t]+(html|svg|react)/g) ?? []).length;
 
 export function splitArtifacts(md: string, msgKey: string): { md: string; artifacts: Artifact[] } {
   const artifacts: Artifact[] = [];
   md = normalizeArtifacts(md);
-  const re = /```artifact[ \t]+(html|svg)[ \t]*(?:"([^"\n]*)")?[^\n]*\n([\s\S]*?)(\n```[ \t]*(?=\n|$)|$)/g;
-  const out = md.replace(re, (_m, type: "html" | "svg", title: string | undefined, code: string, close: string) => {
+  const re = /```artifact[ \t]+(html|svg|react)[ \t]*(?:"([^"\n]*)")?[^\n]*\n([\s\S]*?)(\n```[ \t]*(?=\n|$)|$)/g;
+  const out = md.replace(re, (_m, type: "html" | "svg" | "react", title: string | undefined, code: string, close: string) => {
     const i = artifacts.length;
-    artifacts.push({ key: `${msgKey}:${i}`, type, title: (title || (type === "svg" ? "Drawing" : "Web page")).trim(), code, done: Boolean(close) });
+    artifacts.push({ key: `${msgKey}:${i}`, type, title: (title || (type === "svg" ? "Drawing" : type === "react" ? "React component" : "Web page")).trim(), code, done: Boolean(close) });
     return `\n\`\`\`artifact-ref\n${i}\n\`\`\`\n`;
   });
   return { md: out, artifacts };
 }
 
-const RUNNABLE: Record<string, Artifact["type"]> = { html: "html", htm: "html", svg: "svg", xml: "svg", js: "js", javascript: "js", jsx: "js" };
+const RUNNABLE: Record<string, Artifact["type"]> = { html: "html", htm: "html", svg: "svg", xml: "svg", js: "js", javascript: "js", mjs: "js", jsx: "react", tsx: "react", react: "react" };
 
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
@@ -52,13 +53,17 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
         });
       }}
     >
+      {done ? <Checkmark className="h-3 w-3" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
       {done ? "Copied" : label}
     </button>
   );
 }
 
 function CodeBlock({ lang, text, onRun }: { lang: string; text: string; onRun?: (a: Artifact) => void }) {
-  const run = RUNNABLE[lang.toLowerCase()];
+  // JSX in a block tagged js/ts still needs the React runner.
+  const looksReact = /from\s+['"]react['"]|<\/?[A-Z][\w.]*[\s/>]|React\.createElement/.test(text);
+  const base = RUNNABLE[lang.toLowerCase()] ?? (/^(ts|typescript)$/i.test(lang) && looksReact ? "react" : undefined);
+  const run = base === "js" && looksReact ? "react" : base;
   return (
     <div className="ai-code">
       <div className="ai-code-bar">
@@ -66,7 +71,7 @@ function CodeBlock({ lang, text, onRun }: { lang: string; text: string; onRun?: 
         <span className="flex gap-1">
           {run && onRun && (
             <button type="button" className="ai-chip ai-chip-accent" onClick={() => onRun({ key: `run:${text.length}:${text.slice(0, 40)}`, title: `Playground (${lang})`, type: run, code: text, done: true })}>
-              ▶ Run
+              <PlayFilledAlt className="h-3 w-3" aria-hidden="true" /> Run
             </button>
           )}
           <CopyButton text={text} />
@@ -84,7 +89,7 @@ function ArtifactCard({ a, onOpen, active }: { a: Artifact; onOpen: (a: Artifact
   return (
     <button type="button" onClick={() => onOpen(a)} className={`ai-artifact-card ${active ? "is-active" : ""}`}>
       <span className="ai-artifact-icon" aria-hidden="true">
-        {a.type === "svg" ? "◈" : "</>"}
+        {a.type === "svg" ? <ImageIcon className="h-5 w-5" /> : a.type === "react" ? <Application className="h-5 w-5" /> : <Code className="h-5 w-5" />}
       </span>
       <span className="min-w-0 flex-1 text-start">
         <span className="block truncate font-medium text-text">{a.title}</span>

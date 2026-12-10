@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, Close, Copy, Download, Maximize, Minimize, Renew } from "@carbon/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Artifact } from "./AiMarkdown";
 
@@ -7,8 +8,39 @@ import type { Artifact } from "./AiMarkdown";
 export function artifactDoc(type: Artifact["type"], code: string) {
   if (type === "svg")
     return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}body{display:grid;place-items:center;background:#fff}svg{max-width:100%;max-height:100vh;height:auto}</style></head><body>${code}</body></html>`;
+  if (type === "react") {
+    // JSX/TSX: compiled in the frame with Babel, React and any other imported packages come from esm.sh.
+    const src = JSON.stringify(code).replace(/<\/script/gi, "<\\/script");
+    return String.raw`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#111}#err{display:none;margin:0;padding:14px;white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;color:#b42318;background:#fff5f4}</style>
+</head><body><div id="root"></div><pre id="err"></pre>
+<script type="module">
+const show = (m) => { const e = document.getElementById("err"); e.style.display = "block"; e.textContent = String(m && m.stack || m); };
+window.addEventListener("error", (e) => show(e.error || e.message));
+window.addEventListener("unhandledrejection", (e) => show(e.reason));
+try {
+  const R = "https://esm.sh/react@19", D = "https://esm.sh/react-dom@19";
+  const pin = { react: R, "react/jsx-runtime": R + "/jsx-runtime", "react-dom": D, "react-dom/client": D + "/client" };
+  let out = Babel.transform(${src}, { filename: "App.tsx", presets: [["react", { runtime: "automatic" }], "typescript"] }).code;
+  // Bare imports (react, lucide-react, framer-motion…) load from esm.sh, all sharing one React.
+  out = out.replace(/(from\s*|import\s*\(?\s*)(["'])([^"'./][^"']*)\2/g, (m, pre, q, name) =>
+    name.startsWith("http") ? m : pre + q + (pin[name] || "https://esm.sh/" + name + "?deps=react@19,react-dom@19") + q);
+  const selfRenders = /createRoot\s*\(|ReactDOM\.render\s*\(/.test(out);
+  const mod = await import(URL.createObjectURL(new Blob([out], { type: "text/javascript" })));
+  if (!selfRenders) {
+    const C = mod.default || mod.App || Object.values(mod).find((v) => typeof v === "function");
+    if (!C) throw new Error("No component found. Export one, e.g. export default function App() { ... }");
+    const React = await import(R);
+    const { createRoot } = await import(pin["react-dom/client"]);
+    createRoot(document.getElementById("root")).render(React.createElement(C));
+  }
+} catch (e) { show(e); }
+</script></body></html>`;
+  }
   if (type === "js")
-    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;background:#131110;color:#ece6da}pre{margin:0;padding:14px;white-space:pre-wrap}.e{color:#ff8a80}</style></head><body><pre id="o"></pre><script>
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:13px/1.5 ui-monospace,Menlo,monospace;background:#0f1012;color:#edeae4}pre{margin:0;padding:14px;white-space:pre-wrap}.e{color:#ff8a80}</style></head><body><pre id="o"></pre><script>
 var o=document.getElementById("o");function w(c,a){var s=document.createElement("div");if(c)s.className=c;s.textContent=[].map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x,null,2):String(x)}catch(e){return String(x)}}).join(" ");o.appendChild(s)}
 console.log=console.info=function(){w("",arguments)};console.warn=console.error=function(){w("e",arguments)};window.onerror=function(m){w("e",["Error: "+m])};
 </script><script>${code.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
@@ -76,10 +108,10 @@ export function ArtifactPanel({
         {versions.length > 1 && (
           <span className="flex">
             <button type="button" className="ai-icon-btn" aria-label="Previous version" disabled={n <= 0} onClick={() => onSelect(versions[n - 1])}>
-              ‹
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button type="button" className="ai-icon-btn" aria-label="Next version" disabled={n >= versions.length - 1} onClick={() => onSelect(versions[n + 1])}>
-              ›
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </span>
         )}
@@ -98,10 +130,10 @@ export function ArtifactPanel({
           ))}
         </div>
         <button type="button" className="ai-icon-btn" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => setFull((f) => !f)}>
-          {full ? "⤡" : "⤢"}
+          {full ? <Minimize className="h-4 w-4" aria-hidden="true" /> : <Maximize className="h-4 w-4" aria-hidden="true" />}
         </button>
         <button type="button" className="ai-icon-btn" aria-label="Close artifact" onClick={onClose}>
-          ✕
+          <Close className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>
 
@@ -140,10 +172,10 @@ export function ArtifactPanel({
 
       <footer className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2 text-xs">
         <button type="button" className="ai-chip" onClick={() => setReload((r) => r + 1)}>
-          ↻ Re-run
+          <Renew className="h-3 w-3" aria-hidden="true" /> Re-run
         </button>
         <button type="button" className="ai-chip" onClick={() => navigator.clipboard?.writeText(code)}>
-          Copy code
+          <Copy className="h-3 w-3" aria-hidden="true" /> Copy code
         </button>
         <button
           type="button"
@@ -158,7 +190,7 @@ export function ArtifactPanel({
             setTimeout(() => URL.revokeObjectURL(a.href), 2000);
           }}
         >
-          Download
+          <Download className="h-3 w-3" aria-hidden="true" /> Download
         </button>
         {edited && (
           <button

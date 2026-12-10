@@ -1,3 +1,4 @@
+import { AI_LANGS } from "@/lib/aiI18n";
 import { NextResponse, type NextRequest } from "next/server";
 import { aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
 import { findModel, listModels, type ModelOption } from "@/lib/aiModels";
@@ -69,6 +70,7 @@ export const POST = safe(async function POST(req: NextRequest) {
   // Only models from the live list (presets, Gemini, and Groq/OpenRouter when their keys exist).
   const model = (await findModel(body.model)) ?? (await findModel("rifaq:balanced"))!;
   const style = isStyle(body.style) ? body.style : "normal";
+  const lang = AI_LANGS.find((l) => l.code === body.lang && l.code !== "en")?.name ?? "";
   const web = body.web === true && model.web;
 
 
@@ -120,7 +122,7 @@ export const POST = safe(async function POST(req: NextRequest) {
   });
 
   const payload: Record<string, unknown> = {
-    systemInstruction: { parts: [{ text: aiSystemPrompt(user, style) }] },
+    systemInstruction: { parts: [{ text: aiSystemPrompt(user, style, lang) }] },
     contents,
     generationConfig: { temperature: style === "creative" ? 1 : 0.7, maxOutputTokens: 8192 },
     ...(web ? { tools: [{ google_search: {} }] } : {}),
@@ -137,7 +139,7 @@ export const POST = safe(async function POST(req: NextRequest) {
     if (!pk) return { failed: 503 };
     const url = m.provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const messages = [
-      { role: "system", content: aiSystemPrompt(user, style) },
+      { role: "system", content: aiSystemPrompt(user, style, lang) },
       ...contents.map((c) => ({ role: c.role === "model" ? "assistant" : "user", content: c.parts.map((p) => (p as { text?: string }).text ?? "").join("") })),
     ];
     const res = await fetch(url, {
