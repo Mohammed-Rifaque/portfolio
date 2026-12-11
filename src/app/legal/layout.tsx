@@ -11,7 +11,7 @@ const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"] });
 export const metadata: Metadata = { title: { default: "Legal", template: "%s · Mohammed Rifaque" } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
-const themeScript = `(function(){document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(!t){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()`;
+const themeScript = `(function(){document.documentElement.classList.add("js");try{var t=localStorage.getItem("theme");if(!t){t="dark"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()`;
 
 /** Own root layout for the privacy policy and terms: plain reading pages shared by the portfolio and Rifaq.ai. */
 export default function LegalLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -182,7 +182,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
       try {
         saved = localStorage.getItem("theme");
       } catch {}
-      root.dataset.theme = saved === "dark" || saved === "light" ? saved : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      root.dataset.theme = saved === "dark" || saved === "light" ? saved : "dark";
       root.classList.add("js");
     }
     setDark(root.dataset.theme === "dark");

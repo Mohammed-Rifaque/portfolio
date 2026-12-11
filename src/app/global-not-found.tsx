@@ -7,7 +7,7 @@ const body = Inter({ variable: "--font-latin-body", subsets: ["latin"] });
 
 export const metadata: Metadata = { title: "Page not found · 404", robots: { index: false } };
 
-const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(!t){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}})()`;
+const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(!t){t="dark"}document.documentElement.dataset.theme=t}catch(e){}})()`;
 
 /** Site-wide 404 for any URL that doesn't match a page (the site has two root layouts). */
 export default function GlobalNotFound() {
