@@ -1472,6 +1472,10 @@ button:focus:not(:focus-visible) {
 .ai-composer.is-drag { border-color: var(--accent); border-style: dashed; box-shadow: 0 0 0 4px var(--accent-soft); }
 .ai-input { display: block; width: 100%; resize: none; background: transparent; padding: .85rem 1rem .4rem; font-size: .975rem; line-height: 1.5; outline: none; max-height: 240px; }
 .ai-send { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 700; transition: transform .15s, opacity .15s; }
+/* Narrow phones: the style picker gives up width so the send button keeps its size. */
+.ai-send, .ai-composer .ai-icon-btn { flex-shrink: 0; }
+#ai-style { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
+@media (max-width: 359px) { .ai-tools { flex-wrap: wrap; row-gap: .25rem; } }
 .ai-send:hover:not(:disabled) { transform: scale(1.06); }
 .ai-send:disabled { opacity: .3; }
 

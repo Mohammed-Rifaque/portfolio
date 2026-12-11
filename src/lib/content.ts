@@ -40,6 +40,8 @@ export type Experience = {
   /** Company logo from Contentful (optional); the timeline shows initials without one. */
   logoUrl: string;
   parentCompany: string;
+  /** Logo of the parent company, shown on the "Part of ..." chip (optional). */
+  parentLogoUrl: string;
 };
 export type Project = {
   title: string;
@@ -265,6 +267,7 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
           order: num(x.order),
           logoUrl: assetUrl(x.logo),
           parentCompany: str(x.parentCompany),
+          parentLogoUrl: assetUrl(x.parentLogo),
         };
       })
       .sort(byOrder),

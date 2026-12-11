@@ -422,7 +422,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     </p>
                     {x.parentCompany && (
                       <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-muted" dir="auto">
-                        {x.logoUrl && <Image src={x.logoUrl} alt="" width={16} height={16} className="h-4 w-4 object-contain" />}
+                        {x.parentLogoUrl && <Image src={x.parentLogoUrl} alt="" width={16} height={16} className="h-4 w-4 object-contain" />}
                         {x.parentCompany}
                       </p>
                     )}

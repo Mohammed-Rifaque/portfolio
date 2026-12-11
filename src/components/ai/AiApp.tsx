@@ -1322,7 +1322,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                 }}
                 className="ai-input"
               />
-              <div className="flex items-center gap-1 px-2 pb-2">
+              <div className="ai-tools flex items-center gap-1 px-2 pb-2">
                 <input ref={fileRef} type="file" multiple hidden accept="image/*,application/pdf,text/*,.md,.csv,.json,.js,.jsx,.ts,.tsx,.css,.html,.py,.java,.go,.rs,.sql,.yml,.yaml,.sh" onChange={(e) => e.target.files && (addFiles(e.target.files), (e.target.value = ""))} />
                 <button type="button" className="ai-icon-btn" aria-label={t("attach")} title="Attach images, PDFs or code files" onClick={() => fileRef.current?.click()}>
                   <Attachment className="h-4 w-4" aria-hidden="true" />
