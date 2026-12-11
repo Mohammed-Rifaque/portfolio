@@ -2,7 +2,7 @@ import { AI_LANGS } from "@/lib/aiI18n";
 import { NextResponse, type NextRequest } from "next/server";
 import { aiKey, aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
 import { findModel, listModels, type ModelOption } from "@/lib/aiModels";
-import { buildToolset, planAndRun, runTool, toolContext, type ConnectorRow, type ToolCall } from "@/lib/aiTools";
+import { buildToolset, planAndRun, replayCalls, runTool, toolContext, type ConnectorRow, type ToolCall } from "@/lib/aiTools";
 import { db } from "@/lib/db";
 import { callGemini, sameOrigin } from "@/lib/gemini";
 
@@ -113,8 +113,8 @@ export const POST = safe(async function POST(req: NextRequest) {
     tools: false,
   };
   // Built-in plugins the user switched on, plus their enabled MCP connectors.
-  const connectors = compare ? [] : await sql`SELECT id, name, url, token, enabled, allow_actions, tools FROM ai_connectors WHERE owner = ${user.email} AND enabled ORDER BY created_at`;
-  const toolset = compare ? [] : buildToolset(String(profile[0]?.plugins ?? "").split(",").filter(Boolean), connectors as ConnectorRow[]);
+  const connectors = await sql`SELECT id, name, url, token, enabled, allow_actions, tools FROM ai_connectors WHERE owner = ${user.email} AND enabled ORDER BY created_at`;
+  const toolset = buildToolset(String(profile[0]?.plugins ?? "").split(",").filter(Boolean), connectors as ConnectorRow[]);
   ctx.tools = toolset.length > 0;
   // "Approve" on a pending action: the call is taken from the saved answer, not from the browser.
   let approved: { fn: string; args: Record<string, unknown> } | null = null;
@@ -143,9 +143,12 @@ export const POST = safe(async function POST(req: NextRequest) {
     userMessageId = String(ins[0].id);
   }
 
-  const rows = (await sql`SELECT id, role, content, attachments FROM ai_messages WHERE chat_id = ${chatId}
+  const rows = (await sql`SELECT id, role, content, attachments, tools FROM ai_messages WHERE chat_id = ${chatId}
     ORDER BY id DESC LIMIT ${HISTORY}`).reverse();
-  if (compare) while (rows.length && rows[rows.length - 1].role === "assistant") rows.pop();
+  // Compare answers the last question again: it gets the tool results the first answer had.
+  let previousCalls: ToolCall[] = [];
+  if (compare)
+    while (rows.length && rows[rows.length - 1].role === "assistant") previousCalls = [...((rows.pop()!.tools ?? []) as ToolCall[]), ...previousCalls];
   if (!rows.length || rows[rows.length - 1].role !== "user") return NextResponse.json({ error: "bad_request" }, { status: 400 });
   const contents = rows.map((m, i) => {
     const parts: Record<string, unknown>[] = partsFor(m.content, (m.attachments ?? []) as Stored[]);
@@ -171,8 +174,12 @@ export const POST = safe(async function POST(req: NextRequest) {
         const r = await runTool(tool, approved.args, req.signal);
         toolCalls = [r.call];
         context = toolContext([`${tool.label} · ${tool.name}(${JSON.stringify(approved.args).slice(0, 400)}) was approved by the user, ran, and returned:\n${r.output}`]);
+      } else if (compare) {
+        const r = await replayCalls(toolset, previousCalls, req.signal);
+        toolCalls = r.calls;
+        context = r.context;
       } else {
-        const r = await planAndRun(toolset, contents, key, req.signal);
+        const r = await planAndRun(toolset, contents, key, req.signal, web);
         toolCalls = r.calls;
         context = r.context;
         toolsOff = r.failed;
