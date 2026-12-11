@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, ArrowUp, Folder, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit, Globe, Image as ImageIcon, Light, Menu, Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
+import { AddComment, ArrowUp, Branch, Copy, Download, Earth, Folder, FolderMoveTo, FolderOff, Home, Logout, Microscope, Pin, Renew, Share, SidePanelClose, SidePanelOpen, TrashCan, Unlink, VolumeUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit,  Image as ImageIcon, Light,  Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -131,6 +131,17 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
   const [style, setStyle] = useState("normal");
   const [web, setWeb] = useState(false);
   const [side, setSide] = useState(false);
+  const [collapsed, setCollapsed] = useState(false); // desktop: sidebar hidden
+  const toggleSide = () => {
+    if (matchMedia("(min-width: 768px)").matches) {
+      setCollapsed((c) => {
+        try {
+          localStorage.setItem("rifaq-ai-side", c ? "open" : "closed");
+        } catch {}
+        return !c;
+      });
+    } else setSide((v) => !v);
+  };
   const [q, setQ] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [runArtifact, setRunArtifact] = useState<Artifact | null>(null);
@@ -261,6 +272,9 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser capability, known only after mount
     setCanFolder(folderSupported());
+    try {
+      setCollapsed(localStorage.getItem("rifaq-ai-side") === "closed");
+    } catch {}
   }, []);
 
   // Inside the Rifaq.ai browser extension's side panel: a page or selection it sends arrives as an
@@ -689,21 +703,25 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
       {settings && <AiSettings start={settings} projects={projects} onProjects={loadProjects} onClose={() => setSettings(false)} onKey={() => (setNeedKey(false), setError(null), router.refresh())} />}
       {/* ── Sidebar: saved chats ─────────────────────────────── */}
       {side && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSide(false)} />}
-      <aside className={`ai-side ${side ? "is-open" : ""}`} aria-label="Chats">
-        <div className="flex items-center gap-2 px-3 pt-3">
+      <aside className={`ai-side ${side ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`} aria-label="Chats">
+        <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <button type="button" onClick={newChat} className="flex items-center gap-2 font-display text-lg font-semibold">
             <AiMark className="h-7 w-[1.9rem]" />
             Rifaq<span className="text-accent">.ai</span>
             <span className="ai-beta">Beta</span>
           </button>
+          <button type="button" className="ai-icon-btn" aria-label="Hide sidebar" title="Hide sidebar" onClick={toggleSide}>
+            <SidePanelClose aria-hidden="true" />
+          </button>
         </div>
         <div className="grid gap-2 p-3">
           <button type="button" onClick={newChat} className="ai-new">
-            <Add className="h-4 w-4" aria-hidden="true" /> {t("newChat")}
+            <AddComment className="h-4 w-4" aria-hidden="true" /> {t("newChat")}
             <kbd className="ms-auto">⇧⌘O</kbd>
           </button>
           <label className="relative block">
             <span className="sr-only">{t("search")}</span>
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
             <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="ai-search" />
             <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2">⌘K</kbd>
           </label>
@@ -717,7 +735,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
               ))}
             </select>
             <button type="button" className="ai-icon-btn border border-line" aria-label="Settings, memory and projects" title="Settings, memory and projects" onClick={() => setSettings("you")}>
-              <Settings className="h-4 w-4" aria-hidden="true" />
+              <Settings aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -771,32 +789,32 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                           {menuFor === c.id && (
                             <span role="menu" className="ai-menu" onMouseLeave={() => setMenuFor(null)}>
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), setRenaming({ id: c.id, title: c.title }))}>
-                                {t("rename")}
+                                <Edit aria-hidden="true" /> {t("rename")}
                               </button>
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { pinned: !c.pinned }))}>
-                                {c.pinned ? t("unpin") : t("pin")}
+                                <Pin aria-hidden="true" /> {c.pinned ? t("unpin") : t("pin")}
                               </button>
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), shareChat(c))}>
-                                {c.share_id ? "Stop sharing" : "Share link"}
+                                {c.share_id ? <Unlink aria-hidden="true" /> : <Share aria-hidden="true" />} {c.share_id ? "Stop sharing" : "Share link"}
                               </button>
                               <button role="menuitem" type="button" onClick={() => (setMenuFor(null), exportChat(c))}>
-                                Export
+                                <Download aria-hidden="true" /> Export
                               </button>
                               {projects
                                 .filter((p) => p.id !== c.project_id)
                                 .slice(0, 6)
                                 .map((p) => (
                                   <button key={p.id} role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { projectId: p.id }))}>
-                                    Move to {p.name}
+                                    <FolderMoveTo aria-hidden="true" /> <span className="truncate">Move to {p.name}</span>
                                   </button>
                                 ))}
                               {c.project_id && (
                                 <button role="menuitem" type="button" onClick={() => (setMenuFor(null), patchChat(c.id, { projectId: null }))}>
-                                  Remove from project
+                                  <FolderOff aria-hidden="true" /> Remove from project
                                 </button>
                               )}
                               <button role="menuitem" type="button" className="text-red-500" onClick={() => (setMenuFor(null), setConfirmDel(c.id))}>
-                                {t("del")}
+                                <TrashCan aria-hidden="true" /> {t("del")}
                               </button>
                             </span>
                           )}
@@ -876,27 +894,29 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
               ))}
             </select>
           </div>
-          <p className="mt-2 flex items-center justify-between gap-2">
-            <span className="truncate" title={user.email}>
-              {user.name}
+          <div className="mt-3 flex items-center gap-2">
+            <span className="ai-avatar" aria-hidden="true">
+              {(user.name || user.email).trim().charAt(0).toUpperCase()}
             </span>
-            <span className="flex gap-2">
-              <Link className="hover:text-accent" href="/">
-                {t("portfolio")}
-              </Link>
-              <Link className="hover:text-accent" href="/api/auth/signout" prefetch={false}>
-                {t("signOut")}
-              </Link>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-[13px] font-medium text-text">{user.name}</span>
+              <span className="block truncate text-[11px]">{user.email}</span>
             </span>
-          </p>
+            <Link className="ai-icon-btn" href="/" aria-label={t("portfolio")} title={t("portfolio")}>
+              <Home aria-hidden="true" />
+            </Link>
+            <Link className="ai-icon-btn" href="/api/auth/signout" prefetch={false} aria-label={t("signOut")} title={t("signOut")}>
+              <Logout aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </aside>
 
       {/* ── Conversation ─────────────────────────────────────── */}
       <main className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line/60 px-3">
-          <button type="button" className="ai-icon-btn md:hidden" aria-label="Open chats" onClick={() => setSide(true)}>
-            <Menu className="h-4 w-4" aria-hidden="true" />
+          <button type="button" className={`ai-icon-btn ${collapsed ? "" : "ai-md-hide"}`} aria-label="Show sidebar" title="Show sidebar" onClick={toggleSide}>
+            <SidePanelOpen aria-hidden="true" />
           </button>
           <p className="min-w-0 flex-1 truncate text-sm font-medium">{title ?? (msgs.length ? t("newChat") : "")}</p>
           <label className="sr-only" htmlFor="ai-model">
@@ -913,8 +933,8 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
               </optgroup>
             ))}
           </select>
-          <button type="button" className="ai-icon-btn" aria-label={t("newChat")} onClick={newChat}>
-            <Edit className="h-4 w-4" aria-hidden="true" />
+          <button type="button" className="ai-icon-btn" aria-label={t("newChat")} title={t("newChat")} onClick={newChat}>
+            <AddComment aria-hidden="true" />
           </button>
         </header>
 
@@ -1019,16 +1039,16 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                           {m.content && <div className="ai-user-bubble">{m.content}</div>}
                           <div className="ai-actions">
                             <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
-                              {t("copy")}
+                              <Copy aria-hidden="true" /> {t("copy")}
                             </button>
                             {m.id && !busy && (
                               <button type="button" onClick={() => setEditing({ id: m.id!, text: m.content })}>
-                                {t("edit")}
+                                <Edit aria-hidden="true" /> {t("edit")}
                               </button>
                             )}
                             {m.id && !busy && (
                               <button type="button" onClick={() => fork(m.id)} title="Start a new chat from this point">
-                                {t("fork")}
+                                <Branch aria-hidden="true" /> {t("fork")}
                               </button>
                             )}
                           </div>
@@ -1113,22 +1133,22 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                         <div className="ai-actions justify-start">
                           {m.content && (
                             <button type="button" onClick={() => navigator.clipboard?.writeText(m.content)}>
-                              {t("copy")}
+                              <Copy aria-hidden="true" /> {t("copy")}
                             </button>
                           )}
                           {m.content && (
                             <button type="button" onClick={() => speak(m)}>
-                              {speakingKey === m.key ? t("stopReading") : t("readAloud")}
+                              {speakingKey === m.key ? <StopFilledAlt aria-hidden="true" /> : <VolumeUp aria-hidden="true" />} {speakingKey === m.key ? t("stopReading") : t("readAloud")}
                             </button>
                           )}
                           {isLast && chatId && (
                             <button type="button" onClick={() => send({ text: "", files: [], regenerate: true })}>
-                              {t("regenerate")}
+                              <Renew aria-hidden="true" /> {t("regenerate")}
                             </button>
                           )}
                           {m.id && (
                             <button type="button" onClick={() => fork(m.id)} title="Start a new chat from this answer">
-                              {t("forkHere")}
+                              <Branch aria-hidden="true" /> {t("forkHere")}
                             </button>
                           )}
                           {isLast && chatId && m.id && models.length > 1 && (
@@ -1255,7 +1275,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                   title={current?.web ? "Search the web for up-to-date answers" : "Web search works with Gemini models"}
                   onClick={() => setWeb((w) => !w)}
                 >
-                  <Globe className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">{t("web")}</span>
+                  <Earth className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">{t("web")}</span>
                 </button>
                 {canFolder && (
                   <button type="button" className={`ai-icon-btn ${folder ? "is-on" : ""}`} aria-pressed={Boolean(folder)} title={folder ? `Close the folder "${folder.name}"` : "Open a code folder from your computer and ask about it"} onClick={pickFolder}>
@@ -1263,7 +1283,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                   </button>
                 )}
                 <button type="button" className={`ai-icon-btn ${mode === "research" ? "is-on" : ""}`} aria-pressed={mode === "research"} disabled={!current?.web} title="Deep research: searches the web from several angles and writes a report" onClick={() => setMode((m) => (m === "research" ? "chat" : "research"))}>
-                  <Search className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Research</span>
+                  <Microscope className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Research</span>
                 </button>
                 <button type="button" className={`ai-icon-btn ${mode === "image" ? "is-on" : ""}`} aria-pressed={mode === "image"} title="Create an image from your description" onClick={() => setMode((m) => (m === "image" ? "chat" : "image"))}>
                   <ImageIcon className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Image</span>
