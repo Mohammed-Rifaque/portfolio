@@ -11,8 +11,11 @@ export const GET = safe(async function GET() {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const sql = await db();
   if (!sql) return NextResponse.json({ error: "no_database" }, { status: 503 });
-  const r = await sql`SELECT instructions, memory FROM ai_profile WHERE owner = ${user.email}`;
-  return NextResponse.json({ instructions: r[0]?.instructions ?? "", memory: r[0]?.memory ?? "" });
+  const [r, u] = await Promise.all([
+    sql`SELECT instructions, memory, api_key <> '' AS has_key FROM ai_profile WHERE owner = ${user.email}`,
+    sql`SELECT password_hash IS NOT NULL AS has_password FROM users WHERE email = ${user.email}`,
+  ]);
+  return NextResponse.json({ instructions: r[0]?.instructions ?? "", memory: r[0]?.memory ?? "", hasKey: Boolean(r[0]?.has_key), needsKey: user.role === "member", hasPassword: Boolean(u[0]?.has_password) });
 });
 
 export const PUT = safe(async function PUT(req: NextRequest) {

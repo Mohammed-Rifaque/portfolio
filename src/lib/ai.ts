@@ -1,5 +1,6 @@
 import "server-only";
 import { auth } from "@/auth";
+import { unseal } from "@/lib/aiTools";
 import { isRole, type Role } from "@/lib/rbac";
 
 /** Rifaq.ai: a general assistant for signed-in users, on Gemini, with saved chats. */
@@ -15,10 +16,26 @@ export async function aiUser(): Promise<AiUser | null> {
 }
 
 /** Messages per user per day (UTC). The owner gets a larger allowance. */
-export function dailyLimit(role: Role) {
+export function dailyLimit(role: Role, ownKey = false) {
   const base = Number(process.env.AI_DAILY_LIMIT) || 40;
+  if (ownKey) return Math.max(base, 300); // their own key, their own quota
   if (role === "member") return Number(process.env.AI_MEMBER_DAILY_LIMIT) || 15; // self sign-up accounts
   return role === "owner" ? Math.max(base, 300) : base;
+}
+
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
+
+/**
+ * Whose Gemini key pays for this user's messages: their own if they saved one. Members (self
+ * sign-up) must bring their own; the owner's team falls back to the site's key.
+ */
+export async function aiKey(sql: Sql, user: AiUser): Promise<{ key: string; own: boolean } | { error: "need_key" | "not_configured" }> {
+  const rows = await sql`SELECT api_key FROM ai_profile WHERE owner = ${user.email}`;
+  const own = unseal(String(rows[0]?.api_key ?? ""));
+  if (own) return { key: own, own: true };
+  if (user.role === "member") return { error: "need_key" };
+  const site = process.env.GEMINI_API_KEY;
+  return site ? { key: site, own: false } : { error: "not_configured" };
 }
 
 export const MODELS = {

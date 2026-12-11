@@ -88,7 +88,7 @@ type Recognition = {
   onerror: ((e: { error: string }) => void) | null;
 };
 
-export function AiApp({ user, limit, models, themes = [] }: { user: { name: string; email: string }; limit: number; models: ModelOpt[]; themes?: { name: string; css: string }[] }) {
+export function AiApp({ user, limit, models, themes = [], needsKey = false }: { user: { name: string; email: string }; limit: number; models: ModelOpt[]; themes?: { name: string; css: string }[]; needsKey?: boolean }) {
   const router = useRouter();
   const [lang, setLang] = useState<AiLang>("en");
   const [themeName, setThemeName] = useState("");
@@ -96,7 +96,8 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
   const t = useMemo(() => aiT(lang), [lang]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState<false | "you" | "account">(false);
+  const [needKey, setNeedKey] = useState(needsKey);
   const [mode, setMode] = useState<"chat" | "research" | "image">("chat");
   const [voiceMode, setVoiceMode] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -360,10 +361,15 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
           unauthorized: "Your sign-in expired. Please sign in again.",
           server: "Something went wrong on the server. Your message may not have been saved; try again.",
           not_found: "This chat no longer exists. Start a new one.",
+          need_key: "Add your own free Gemini API key first: Settings → Account.",
         };
         update((m) => ({ ...m, pending: false, status: "error", content: "" }));
         setError(why[j.error] ?? "Something went wrong. Please try again.");
         if (r.status === 401) router.push("/admin/login?next=/ai");
+        if (j.error === "need_key") {
+          setNeedKey(true);
+          setSettings("account");
+        }
         return;
       }
       const userId = r.headers.get("x-user-message-id") || undefined;
@@ -680,7 +686,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
       }}
     >
       {themeCss && <style>{themeCss}</style>}
-      {settings && <AiSettings projects={projects} onProjects={loadProjects} onClose={() => setSettings(false)} />}
+      {settings && <AiSettings start={settings} projects={projects} onProjects={loadProjects} onClose={() => setSettings(false)} onKey={() => (setNeedKey(false), setError(null), router.refresh())} />}
       {/* ── Sidebar: saved chats ─────────────────────────────── */}
       {side && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSide(false)} />}
       <aside className={`ai-side ${side ? "is-open" : ""}`} aria-label="Chats">
@@ -710,7 +716,7 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
                 </option>
               ))}
             </select>
-            <button type="button" className="ai-icon-btn border border-line" aria-label="Settings, memory and projects" title="Settings, memory and projects" onClick={() => setSettings(true)}>
+            <button type="button" className="ai-icon-btn border border-line" aria-label="Settings, memory and projects" title="Settings, memory and projects" onClick={() => setSettings("you")}>
               <Settings className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -1157,6 +1163,14 @@ export function AiApp({ user, limit, models, themes = [] }: { user: { name: stri
         {/* ── Composer ─────────────────────────────────────── */}
         <div className="shrink-0 px-3 pb-3 sm:px-4">
           <div className="mx-auto max-w-3xl">
+            {needKey && (
+              <div className="mb-2 flex items-center gap-3 rounded-xl border border-accent bg-surface px-3 py-2 text-sm" role="status">
+                <span className="flex-1">Rifaq.ai runs on your own free Gemini API key. Add it once and you can start chatting.</span>
+                <button type="button" className="rounded-full bg-accent px-3 py-1 text-xs font-medium text-bg" onClick={() => setSettings("account")}>
+                  Add key
+                </button>
+              </div>
+            )}
             {notice && (
               <p role="status" className="mb-2 flex items-start gap-2 rounded-xl border border-accent/40 bg-surface px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 break-words">{notice}</span>

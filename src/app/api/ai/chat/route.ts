@@ -1,6 +1,6 @@
 import { AI_LANGS } from "@/lib/aiI18n";
 import { NextResponse, type NextRequest } from "next/server";
-import { aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
+import { aiKey, aiSystemPrompt, aiUser, dailyLimit, isStyle, MODELS, newId, titleFrom, type ModelKey, safe } from "@/lib/ai";
 import { findModel, listModels, type ModelOption } from "@/lib/aiModels";
 import { buildToolset, planAndRun, runTool, toolContext, type ConnectorRow, type ToolCall } from "@/lib/aiTools";
 import { db } from "@/lib/db";
@@ -55,10 +55,11 @@ export const POST = safe(async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const user = await aiUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   const sql = await db();
   if (!sql) return NextResponse.json({ error: "no_database" }, { status: 503 });
+  const k = await aiKey(sql, user);
+  if ("error" in k) return NextResponse.json({ error: k.error }, { status: k.error === "need_key" ? 402 : 503 });
+  const key = k.key;
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "bad_request" }, { status: 400 });
@@ -78,7 +79,7 @@ export const POST = safe(async function POST(req: NextRequest) {
 
 
   // Daily allowance.
-  const limit = dailyLimit(user.role);
+  const limit = dailyLimit(user.role, k.own);
   const used = await sql`SELECT count FROM ai_usage WHERE owner = ${user.email} AND day = (now() AT TIME ZONE 'utc')::date`;
   if (Number(used[0]?.count ?? 0) >= limit) return NextResponse.json({ error: "limit", limit }, { status: 429 });
 
@@ -197,7 +198,8 @@ export const POST = safe(async function POST(req: NextRequest) {
     if (m.provider === "rifaq") return callGemini(m.web && useWeb ? payload : noWeb, key, signal, [...MODELS[m.key.slice(6) as ModelKey].ids]);
     if (m.provider === "gemini") return callGemini(m.web && useWeb ? payload : noWeb, key, signal, [m.key.slice(7)]);
     const pk = m.provider === "groq" ? process.env.GROQ_API_KEY : process.env.OPENROUTER_API_KEY;
-    if (!pk) return { failed: 503 };
+    // The site's Groq and OpenRouter keys are for the owner's team, not self sign-up members.
+    if (!pk || user.role === "member") return { failed: 503 };
     const url = m.provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const messages = [
       { role: "system", content: aiSystemPrompt(user, style, lang, ctx) },

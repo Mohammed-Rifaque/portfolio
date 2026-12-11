@@ -69,6 +69,7 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
   // Rifaq.ai tools: enabled built-in plugins, the user's MCP connectors (token sealed), and the
   // tool calls behind each answer.
   await sql`ALTER TABLE ai_profile ADD COLUMN IF NOT EXISTS plugins TEXT NOT NULL DEFAULT ''`;
+  await sql`ALTER TABLE ai_profile ADD COLUMN IF NOT EXISTS api_key TEXT NOT NULL DEFAULT ''`; // the user's own Gemini key, sealed
   await sql`ALTER TABLE ai_messages ADD COLUMN IF NOT EXISTS tools JSONB`;
   await sql`CREATE TABLE IF NOT EXISTS ai_connectors (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL DEFAULT '',

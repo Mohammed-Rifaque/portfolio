@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { aiUser, dailyLimit, newId, safe, titleFrom } from "@/lib/ai";
+import { aiKey, aiUser, dailyLimit, newId, safe, titleFrom } from "@/lib/ai";
 import { db } from "@/lib/db";
 import { sameOrigin } from "@/lib/gemini";
 
@@ -27,15 +27,16 @@ export const POST = safe(async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const user = await aiUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ error: "not_configured" }, { status: 503 });
   const sql = await db();
   if (!sql) return NextResponse.json({ error: "no_database" }, { status: 503 });
+  const k = await aiKey(sql, user);
+  if ("error" in k) return NextResponse.json({ error: k.error }, { status: k.error === "need_key" ? 402 : 503 });
+  const key = k.key;
   const body = (await req.json().catch(() => ({}))) as { prompt?: unknown; chatId?: unknown; projectId?: unknown };
   const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 2000) : "";
   if (!prompt) return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
-  const limit = dailyLimit(user.role);
+  const limit = dailyLimit(user.role, k.own);
   const used = await sql`SELECT count FROM ai_usage WHERE owner = ${user.email} AND day = (now() AT TIME ZONE 'utc')::date`;
   if (Number(used[0]?.count ?? 0) >= limit) return NextResponse.json({ error: "limit", limit }, { status: 429 });
 
