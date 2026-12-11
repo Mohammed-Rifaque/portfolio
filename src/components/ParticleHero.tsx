@@ -941,8 +941,8 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       {/* In focus mode the scene keeps to the top of the screen, clear of the caption panel. */}
       <div ref={boxRef} className={focus ? "absolute inset-x-0 top-0 bottom-[min(24rem,46%)] md:bottom-[min(22rem,40%)]" : "absolute inset-0"}>
       <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />
-      {/* Concept tags (desktop only: on phones the scene is a faint background). Click one to learn what it means. */}
-      <div dir="ltr" className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${focus ? "block" : "hidden md:block"}`}>
+      {/* Concept tags. Click one to learn what it means. */}
+      <div dir="ltr" className={`pointer-events-none absolute inset-0 z-10 overflow-hidden block`}>
         {PINS.map((_, i) => (
           <button
             type="button"
@@ -962,7 +962,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
           </button>
         ))}
       </div>
-      <div dir="ltr" className={`pointer-events-none absolute inset-0 z-10 overflow-hidden ${focus ? "block" : "hidden md:block"}`}>
+      <div dir="ltr" className={`pointer-events-none absolute inset-0 z-10 overflow-hidden block`}>
         {MOL_ATOMS.map((a, i) => (
           <button
             type="button"
@@ -998,7 +998,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
           onPointerMove={onDrag}
           onPointerUp={onUp}
           onPointerCancel={onUp}
-          className="scene-explore pointer-events-auto absolute inset-0 hidden cursor-zoom-in active:cursor-grabbing md:block"
+          className="scene-explore pointer-events-auto absolute inset-0 block cursor-zoom-in active:cursor-grabbing"
           aria-label={labels.explore}
         >
           <span className="absolute bottom-4 end-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-3.5 py-2 text-xs font-medium text-muted backdrop-blur transition-colors hover:border-accent hover:text-accent">

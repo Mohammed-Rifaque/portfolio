@@ -152,7 +152,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             (initials → orbits → globe); with reduced motion it's a normal, static section. */}
         <section className="hero-track relative isolate md:isolation-auto">
           <div className="grid gap-12 pb-16 pt-14 sm:pb-24 sm:pt-20 md:min-h-[calc(100svh-4rem)] md:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] md:items-center md:py-10">
-          <div className="hero-scene-wrap pointer-events-none absolute inset-0 -z-10 opacity-40 md:relative md:inset-auto md:order-last md:z-auto md:h-[min(70vh,560px)] md:opacity-100">
+          <div className="hero-scene-wrap pointer-events-none relative order-last h-[min(96vw,420px)] md:h-[min(70vh,560px)]">
             <HeroScene labels={t.scene} />
           </div>
           <div className="min-w-0">
