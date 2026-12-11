@@ -3,13 +3,15 @@ import { AuthError } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/auth";
+import { OAuthButtons } from "@/components/admin/OAuthButtons";
+import { openSignup } from "@/lib/rbac";
 
 export const metadata = { title: "Sign in" };
 
 const ERRORS: Record<string, string> = {
   AccessDenied:
-    "This Google account doesn't have access. Ask the owner to invite you.",
-  Configuration: "Sign-in isn't configured yet (missing Google keys).",
+    "That account can't sign in here. If you signed up another way (Google, GitHub, Microsoft or email), use that one; otherwise sign-up may be closed.",
+  Configuration: "Sign-in isn't configured yet (missing provider keys).",
   CredentialsSignin:
     "That email and password didn't work. After 5 tries, wait 15 minutes.",
 };
@@ -25,10 +27,12 @@ export default async function LoginPage({
   const session = await auth();
   if ((session?.user as { role?: string } | undefined)?.role) redirect(next);
 
+  const open = openSignup();
+
   return (
     <AuthShell
       title={next === "/ai" ? "Sign in to Rifaq.ai" : "Portfolio dashboard"}
-      lead="Sign in with an approved Google account, or your email and password."
+      lead={open ? "Sign in or create a free account. New accounts can use Rifaq.ai straight away." : "Sign in with an approved Google account, or your email and password."}
     >
       {error && (
         <p
@@ -38,37 +42,7 @@ export default async function LoginPage({
           {ERRORS[error] ?? "Sign-in failed. Please try again."}
         </p>
       )}
-      <form
-        action={async () => {
-          "use server";
-          await signIn("google", { redirectTo: next });
-        }}
-      >
-        <button
-          type="submit"
-          className="mt-6 inline-flex w-full items-center justify-center gap-3 rounded-full border border-line bg-bg px-5 py-3 font-medium transition hover:border-accent"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3a7.2 7.2 0 0 1-10.8-3.8h-4v3.1A12 12 0 0 0 12 24z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1A7.2 7.2 0 0 1 12 4.8z"
-            />
-          </svg>
-          Continue with Google
-        </button>
-      </form>
+      <OAuthButtons next={next} />
       <div className="my-6 flex items-center gap-3 text-xs text-muted">
         <span className="h-px flex-1 bg-line" /> or{" "}
         <span className="h-px flex-1 bg-line" />
@@ -124,7 +98,7 @@ export default async function LoginPage({
           href="/admin/signup"
           className="text-accent underline-offset-4 hover:underline"
         >
-          Request access
+          {open ? "Create an account with email" : "Request access"}
         </Link>
       </p>
     </AuthShell>

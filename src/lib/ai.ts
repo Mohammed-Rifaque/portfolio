@@ -17,6 +17,7 @@ export async function aiUser(): Promise<AiUser | null> {
 /** Messages per user per day (UTC). The owner gets a larger allowance. */
 export function dailyLimit(role: Role) {
   const base = Number(process.env.AI_DAILY_LIMIT) || 40;
+  if (role === "member") return Number(process.env.AI_MEMBER_DAILY_LIMIT) || 15; // self sign-up accounts
   return role === "owner" ? Math.max(base, 300) : base;
 }
 

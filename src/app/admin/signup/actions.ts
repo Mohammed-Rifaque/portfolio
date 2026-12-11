@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { audit, db } from "@/lib/db";
 import { mailConfigured, sendPlainMail } from "@/lib/mail";
 import { hashPassword, hashToken, passwordProblem } from "@/lib/password";
+import { openSignup } from "@/lib/rbac";
 import { SITE_URL } from "@/lib/site";
 
 export type SignupState = { ok: boolean; message: string } | null;
@@ -13,7 +14,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Sign-up attempts per IP: 5 an hour (in-memory, per server instance).
 const tries = new Map<string, number[]>();
 const HOUR = 60 * 60 * 1000;
-const DONE = "Check your inbox for a link to confirm your email. After that, the owner will review your request.";
+const done = () => (openSignup() ? "Check your inbox for a link to confirm your email. After that you can sign in and use Rifaq.ai." : "Check your inbox for a link to confirm your email. After that, the owner will review your request.");
 
 /**
  * Asks for dashboard access. Nothing is granted here: the visitor confirms their email by a link,
@@ -21,7 +22,7 @@ const DONE = "Check your inbox for a link to confirm your email. After that, the
  * whether or not the email already has access, so the form can't be used to find out who does.
  */
 export async function requestAccess(_: SignupState, form: FormData): Promise<SignupState> {
-  if (String(form.get("website") || "")) return { ok: true, message: DONE }; // bot trap
+  if (String(form.get("website") || "")) return { ok: true, message: done() }; // bot trap
   const name = String(form.get("name") || "").replace(/\s+/g, " ").trim().slice(0, 80);
   const email = String(form.get("email") || "").trim().toLowerCase().slice(0, 200);
   const pw = String(form.get("password") || "");
@@ -44,7 +45,7 @@ export async function requestAccess(_: SignupState, form: FormData): Promise<Sig
   const [user] = await sql`SELECT 1 FROM users WHERE email = ${email}`;
   if (user) {
     await audit(email, "signup.existing");
-    return { ok: true, message: DONE };
+    return { ok: true, message: done() };
   }
   const token = randomBytes(32).toString("base64url");
   await sql`
@@ -56,13 +57,13 @@ export async function requestAccess(_: SignupState, form: FormData): Promise<Sig
   try {
     await sendPlainMail(
       email,
-      "Confirm your email for the portfolio dashboard",
-      [`Hi ${name},`, "Confirm your email to send your access request. The link works for 24 hours.", "If you didn't ask for this, ignore this email."],
+      openSignup() ? "Confirm your email for Rifaq.ai" : "Confirm your email for the portfolio dashboard",
+      [`Hi ${name},`, openSignup() ? "Confirm your email to finish creating your Rifaq.ai account. The link works for 24 hours." : "Confirm your email to send your access request. The link works for 24 hours.", "If you didn't ask for this, ignore this email."],
       { href: `${SITE_URL}/admin/signup/verify?token=${token}`, label: "Confirm email" },
     );
   } catch {
     return { ok: false, message: "We couldn't send the confirmation email. Try again later." };
   }
-  return { ok: true, message: DONE };
+  return { ok: true, message: done() };
 }
 

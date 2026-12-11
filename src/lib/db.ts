@@ -15,6 +15,13 @@ async function ensureSchema(sql: NeonQueryFunction<false, false>) {
     invited_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_login TIMESTAMPTZ)`;
   // Optional email + password sign-in (salted scrypt hash, set by the user from Account).
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT`;
+  // Self sign-up: the 'member' role (Rifaq.ai only) and which sign-in method created the account.
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS provider TEXT`;
+  const roleCheck = await sql`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'users_role_check'`;
+  if (!String(roleCheck[0]?.def ?? "").includes("member")) {
+    await sql`ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check`;
+    await sql`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner','admin','viewer','member'))`;
+  }
   // Sign-up requests: the email is confirmed by a link, then the owner approves or declines.
   await sql`CREATE TABLE IF NOT EXISTS access_requests (
     email TEXT PRIMARY KEY, name TEXT NOT NULL, password_hash TEXT NOT NULL,

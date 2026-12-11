@@ -5,7 +5,7 @@ import { requestAccess, type SignupState } from "./actions";
 
 const field = "min-h-11 w-full rounded-lg border border-line bg-bg px-3 outline-none focus:border-accent";
 
-export function SignupForm() {
+export function SignupForm({ open = false }: { open?: boolean }) {
   const [state, action, pending] = useActionState<SignupState, FormData>(requestAccess, null);
   if (state?.ok)
     return (
@@ -39,7 +39,7 @@ export function SignupForm() {
         disabled={pending}
         className="mt-1 min-h-11 rounded-full bg-accent px-5 font-medium text-bg transition hover:opacity-90 disabled:opacity-60"
       >
-        {pending ? "Sending…" : "Request access"}
+        {pending ? "Sending…" : open ? "Create account" : "Request access"}
       </button>
       {state && !state.ok && (
         <p role="alert" className="text-sm text-accent">
