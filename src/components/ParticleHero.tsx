@@ -609,9 +609,12 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       if (!focused) zoom.current = 1;
       // Full screen, the molecule is the tallest shape: show it a little smaller so it clears the edges.
       const fit = 1 - 0.14 * Math.max(0, 1 - Math.abs(morph - 2));
-      scale += ((focused ? 2.9 * fit * zoom.current : 2.6) - scale) * 0.08;
+      // On a tall phone screen the shapes would run off both sides: shrink them to the width.
+      const narrow = Math.min(1, w / Math.max(h, 1) / 1.3);
+      const full = 2.9 * fit * narrow;
+      scale += ((focused ? full * zoom.current : 2.6) - scale) * 0.08;
       gl.uniform1f(U.scale, scale);
-      gl.uniform1f(U.zoom, Math.max(1, scale / (2.9 * fit)));
+      gl.uniform1f(U.zoom, Math.max(1, scale / full));
       pointer.x += (pointer.tx - pointer.x) * 0.15;
       pointer.y += (pointer.ty - pointer.y) * 0.15;
       tilt.x += (tilt.tx - tilt.x) * 0.05;
