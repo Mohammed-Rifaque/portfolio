@@ -12,7 +12,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const alt = (path: string) => ({ languages: Object.fromEntries(LOCALES.map((l) => [l, `${SITE_URL}/${l}${path}`])) });
   const paths = ["", ...pages.map((p) => `/${p.slug}`), ...projects.filter((p) => p.slug).map((p) => `/projects/${p.slug}`)];
-  return LOCALES.flatMap((l) =>
+  const extra = ["/resume-builder", "/legal/privacy", "/legal/terms"].map((path) => ({
+    url: `${SITE_URL}${path}`,
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: path === "/resume-builder" ? 0.8 : 0.3,
+  }));
+  const localized = LOCALES.flatMap((l) =>
     paths.map((path) => ({
       url: `${SITE_URL}/${l}${path}`,
       lastModified: now,
@@ -21,4 +27,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       alternates: alt(path),
     })),
   );
+  return [...localized, ...extra];
 }

@@ -101,6 +101,10 @@ export async function SiteFooter({
           © {new Date().getFullYear()} {profile.name}. {f.rights}{" "}
           <span className="mx-1">·</span> {f.built}
           <span className="mx-1">·</span>
+          <Link className="transition hover:text-accent" href="/resume-builder">
+            Resume builder
+          </Link>
+          <span className="mx-1">·</span>
           <Link className="transition hover:text-accent" href="/legal/privacy">
             Privacy
           </Link>

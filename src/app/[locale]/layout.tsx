@@ -84,7 +84,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
   if (!isLocale(locale)) notFound();
   const { theme, profile } = await getContent(locale);
   return (
-    <html lang={locale} dir={dir(locale)} suppressHydrationWarning>
+    <html lang={locale} dir={dir(locale)} data-scroll-behavior="smooth" suppressHydrationWarning>
       {/* GTM container ID comes from Contentful (Profile → Google Tag Manager ID); no ID = no tracking. */}
       {profile.gtmId && <GoogleTagManager gtmId={profile.gtmId} dataLayer={{ site_language: locale }} />}
       <head>
