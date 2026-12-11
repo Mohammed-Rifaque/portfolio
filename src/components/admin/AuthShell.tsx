@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Monogram } from "@/components/Logo";
 
 /**
@@ -30,6 +31,17 @@ export function AuthShell({ title, lead, children }: { title: string; lead?: str
           <div className="auth-in" style={{ "--d": 3 } as React.CSSProperties}>
             {children}
           </div>
+          <p className="auth-in mt-6 text-xs text-muted" style={{ "--d": 4 } as React.CSSProperties}>
+            By continuing you agree to the{" "}
+            <Link className="underline underline-offset-2 hover:text-accent" href="/legal/terms">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link className="underline underline-offset-2 hover:text-accent" href="/legal/privacy">
+              Privacy policy
+            </Link>
+            .
+          </p>
         </div>
       </div>
     </main>

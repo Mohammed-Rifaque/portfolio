@@ -197,7 +197,9 @@ export function TechTimeline({
         )}
       </div>
       {/* Same data as a table for screen readers. */}
-      <table className="sr-only">
+      {/* Wrapped: a table ignores the 1px width of sr-only and would widen the page on phones. */}
+      <div className="sr-only">
+      <table>
         <caption>{title}</caption>
         <tbody>
           {rows.map((r) => (
@@ -211,6 +213,7 @@ export function TechTimeline({
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

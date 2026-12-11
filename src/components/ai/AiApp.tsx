@@ -4,6 +4,7 @@ import { AddComment, ArrowUp, Branch, Copy, Download, Earth, Folder, FolderMoveT
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { signOut } from "next-auth/react";
 import { AiMark } from "@/components/Logo";
 import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
 import { ArtifactPanel } from "./ArtifactPanel";
@@ -34,8 +35,7 @@ const MAX_IMG = 3 * 1024 * 1024;
 const MAX_INLINE_TOTAL = 4_000_000; // base64 characters per message, under the server limit
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-function greeting(name: string, t: (k: AiKey) => string) {
-  const h = new Date().getHours();
+function greeting(name: string, t: (k: AiKey) => string, h: number) {
   const part = t(h < 5 ? "late" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
   return `${part}, ${name.split(" ")[0]}`;
 }
@@ -93,6 +93,9 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
   const [lang, setLang] = useState<AiLang>("en");
   const [themeName, setThemeName] = useState("");
   const [dark, setDark] = useState(false);
+  const [leaving, setLeaving] = useState<false | "ask" | "busy">(false);
+  // The visitor's local hour, read after hydration: the server's clock is in another time zone.
+  const [hour, setHour] = useState<number | null>(null);
   const t = useMemo(() => aiT(lang), [lang]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -172,7 +175,18 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
       if (isAiLang(l)) setLang(l);
       setThemeName(localStorage.getItem("rifaq-ai-theme") || "");
     } catch {}
-    setDark(document.documentElement.dataset.theme === "dark");
+    // If React had to rebuild the page, the theme attribute set before hydration is gone: put it back.
+    const root = document.documentElement;
+    if (!root.dataset.theme) {
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem("theme");
+      } catch {}
+      root.dataset.theme = saved === "dark" || saved === "light" ? saved : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      root.classList.add("js");
+    }
+    setDark(root.dataset.theme === "dark");
+    setHour(new Date().getHours());
   }, [models]);
   useEffect(() => {
     try {
@@ -701,6 +715,44 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
     >
       {themeCss && <style>{themeCss}</style>}
       {settings && <AiSettings start={settings} projects={projects} onProjects={loadProjects} onClose={() => setSettings(false)} onKey={() => (setNeedKey(false), setError(null), router.refresh())} />}
+      {leaving && (
+        <div
+          className="fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ai-leave-title"
+          onClick={(e) => e.target === e.currentTarget && leaving === "ask" && setLeaving(false)}
+          onKeyDown={(e) => e.key === "Escape" && leaving === "ask" && setLeaving(false)}
+        >
+          <div className="ai-dialog">
+            <span className="ai-dialog-icon" aria-hidden="true">
+              <Logout className="h-5 w-5" />
+            </span>
+            <h2 id="ai-leave-title" className="font-display text-lg font-semibold">
+              {t("signOut")}?
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Your chats stay saved for <span className="[overflow-wrap:anywhere]">{user.email}</span>. Sign in again any time.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" className="ai-btn" autoFocus disabled={leaving === "busy"} onClick={() => setLeaving(false)}>
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                className="ai-btn ai-btn-primary"
+                disabled={leaving === "busy"}
+                onClick={() => {
+                  setLeaving("busy");
+                  signOut({ redirectTo: "/admin/login?next=/ai&out=1" }).catch(() => setLeaving("ask"));
+                }}
+              >
+                {leaving === "busy" ? "Signing out…" : t("signOut")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ── Sidebar: saved chats ─────────────────────────────── */}
       {side && <button type="button" aria-label="Close sidebar" className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSide(false)} />}
       <aside className={`ai-side ${side ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`} aria-label="Chats">
@@ -905,10 +957,18 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
             <Link className="ai-icon-btn" href="/" aria-label={t("portfolio")} title={t("portfolio")}>
               <Home aria-hidden="true" />
             </Link>
-            <Link className="ai-icon-btn" href="/api/auth/signout" prefetch={false} aria-label={t("signOut")} title={t("signOut")}>
+            <button type="button" className="ai-icon-btn" aria-label={t("signOut")} title={t("signOut")} onClick={() => setLeaving("ask")}>
               <Logout aria-hidden="true" />
-            </Link>
+            </button>
           </div>
+          <p className="mt-2 flex justify-center gap-3 text-[11px]">
+            <Link className="hover:text-accent" href="/legal/privacy" target="_blank">
+              Privacy
+            </Link>
+            <Link className="hover:text-accent" href="/legal/terms" target="_blank">
+              Terms
+            </Link>
+          </p>
         </div>
       </aside>
 
@@ -949,7 +1009,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
           {empty ? (
             <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
               <AiMark className="ai-hero-mark h-14 w-[3.7rem]" />
-              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{greeting(user.name, t)}</h1>
+              <h1 className="mt-5 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{hour === null ? "\u00A0" : greeting(user.name, t, hour)}</h1>
               <p className="mt-2 text-muted">{t("sub")}</p>
               <div className="mt-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {IDEAS.map((i, n) => (

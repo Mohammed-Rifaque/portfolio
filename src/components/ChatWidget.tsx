@@ -1267,6 +1267,34 @@ export function ChatWidget({
     return () => window.removeEventListener("rifaq:open-chat", onOpen);
   }, []);
 
+  // Phones: the chat becomes a full-screen sheet sized to the visible area, so the on-screen
+  // keyboard never covers the input or pushes the header off screen (iOS does not resize the page).
+  useEffect(() => {
+    if (!open) return;
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    const fit = () => {
+      const h = vv?.height ?? window.innerHeight;
+      root.style.setProperty("--chat-vh", `${Math.round(h)}px`);
+      root.style.setProperty("--chat-top", `${Math.round(vv?.offsetTop ?? 0)}px`);
+      // Keyboard up (little height left): drop the big avatar stage to leave room for messages.
+      root.classList.toggle("chat-kb", h < 520);
+    };
+    fit();
+    root.classList.add("chat-lock");
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    window.addEventListener("orientationchange", fit);
+    return () => {
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("orientationchange", fit);
+      root.classList.remove("chat-lock", "chat-kb");
+      root.style.removeProperty("--chat-vh");
+      root.style.removeProperty("--chat-top");
+    };
+  }, [open]);
+
   // Keyboard: Esc closes (and stops everything).
   useEffect(() => {
     if (!open) return;

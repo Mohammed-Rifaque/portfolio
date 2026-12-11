@@ -19,9 +19,9 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+  searchParams: Promise<{ error?: string; next?: string; out?: string }>;
 }) {
-  const { error, next: nextParam } = await searchParams;
+  const { error, next: nextParam, out } = await searchParams;
   // Where to go after signing in: a same-site path only (e.g. /ai), never another site.
   const next = nextParam && /^\/(?!\/)[\w\-/?=&.%]*$/.test(nextParam) ? nextParam : "/admin";
   const session = await auth();
@@ -34,6 +34,11 @@ export default async function LoginPage({
       title={next === "/ai" ? "Sign in to Rifaq.ai" : "Portfolio dashboard"}
       lead={open ? "Sign in or create a free account. New accounts can use Rifaq.ai straight away." : "Sign in with an approved Google account, or your email and password."}
     >
+      {out && !error && (
+        <p role="status" className="mt-5 rounded-lg bg-accent-soft px-3 py-2 text-sm text-text">
+          You&apos;re signed out. See you soon.
+        </p>
+      )}
       {error && (
         <p
           role="alert"

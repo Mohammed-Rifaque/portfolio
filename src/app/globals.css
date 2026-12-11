@@ -713,6 +713,20 @@ button:focus:not(:focus-visible) {
   animation: chat-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 [dir="rtl"] .chat-panel { transform-origin: bottom left; }
+/* Phones: full-screen sheet that follows the visible area (see ChatWidget), so the keyboard never hides the input. */
+@media (max-width: 639px) {
+  .chat-panel {
+    inset: auto !important; top: var(--chat-top, 0px) !important; left: 0 !important; right: 0 !important;
+    width: 100% !important; height: var(--chat-vh, 100dvh) !important; max-height: none !important;
+    border: 0 !important; border-radius: 0 !important; z-index: 95 !important;
+    transform-origin: bottom center; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .chat-panel > div, .chat-panel [aria-live="polite"] { overscroll-behavior: contain; }
+  /* 16px stops iOS zooming the page when the field is focused. */
+  #chat-input { font-size: 16px; }
+  html.chat-lock, html.chat-lock body { overflow: hidden; overscroll-behavior: none; }
+  html.chat-kb .chat-stage { display: none; }
+}
 @keyframes chat-in {
   from { opacity: 0; transform: translateY(12px) scale(0.96); }
   to { opacity: 1; transform: none; }
@@ -1379,6 +1393,8 @@ button:focus:not(:focus-visible) {
 
 /* ── Rifaq.ai (/ai) ─────────────────────────────────────────────── */
 .ai-app { background: var(--bg); }
+.ai-app { color-scheme: light; }
+:root[data-theme="dark"] .ai-app { color-scheme: dark; }
 .ai-app kbd { font: 10px/1 var(--font-mono, ui-monospace), monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
 .ai-side {
   display: flex; flex-direction: column; width: 17.5rem; flex-shrink: 0;
@@ -1500,3 +1516,24 @@ button:focus:not(:focus-visible) {
 .ai-compare { height: 1.75rem; border: 0; border-radius: .5rem; background-color: transparent; padding: 0 .4rem; font-size: .75rem; color: var(--muted); cursor: pointer; }
 .ai-compare:hover { color: var(--text); background-color: color-mix(in oklab, var(--text) 6%, transparent); }
 .ai-beta { margin-inline-start: .15rem; border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); border-radius: 999px; padding: .05rem .45rem; font: 600 .625rem/1.4 var(--font-sans, system-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+
+/* ---------- Legal pages (privacy, terms) ---------- */
+.legal { font-size: 1rem; line-height: 1.75; }
+.legal h1 { font-family: var(--ff-display); font-size: clamp(2rem, 5vw, 2.75rem); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; }
+.legal h2 { font-family: var(--ff-display); font-size: 1.3rem; font-weight: 600; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.legal h3 { font-weight: 600; margin-top: 1.4rem; }
+.legal p, .legal ul { margin-top: .8rem; color: color-mix(in oklab, var(--text) 82%, var(--bg)); }
+.legal ul { list-style: disc; padding-inline-start: 1.3rem; }
+.legal li + li { margin-top: .4rem; }
+.legal a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.legal-kicker { margin: 0 0 .75rem !important; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) !important; }
+.legal-lead { font-size: 1.1rem; margin-top: 1.25rem !important; }
+/* Rifaq.ai sign-out dialog */
+.ai-dialog { width: 100%; max-width: 22rem; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--surface); padding: 1.5rem; text-align: center; box-shadow: 0 24px 60px rgb(0 0 0 / .3); }
+@media (prefers-reduced-motion: no-preference) { .ai-dialog { animation: ai-rise .25s cubic-bezier(.2,.8,.2,1) both; } }
+.ai-dialog-icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto .9rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.ai-btn { min-height: 2.6rem; border-radius: 999px; border: 1px solid var(--line); padding: 0 1rem; font-size: .9rem; font-weight: 500; transition: border-color .15s, opacity .15s, transform .1s; }
+.ai-btn:hover:not(:disabled) { border-color: var(--accent); }
+.ai-btn:active:not(:disabled) { transform: scale(.97); }
+.ai-btn:disabled { opacity: .6; }
+.ai-btn-primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
