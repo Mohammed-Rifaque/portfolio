@@ -854,7 +854,11 @@ button:focus:not(:focus-visible) {
 .toast { animation: toast-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
-.grecaptcha-badge { visibility: hidden; } /* we show the required reCAPTCHA notice under the form instead */
+/* reCAPTCHA badge: bottom-left, clear of the chat and back-to-top buttons; shows just the logo until hovered. */
+.grecaptcha-badge { left: 0 !important; right: auto !important; bottom: 1.25rem !important; width: 70px !important; overflow: hidden !important; z-index: 40; border-radius: 0 4px 4px 0; transition: width .3s ease !important; }
+.grecaptcha-badge:hover { width: 256px !important; }
+@media print { .grecaptcha-badge { display: none !important; } }
+html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { visibility: hidden; }
 
 /* ── Monogram ─────────────────────────────────────────────── */
 .monogram { overflow: visible; }

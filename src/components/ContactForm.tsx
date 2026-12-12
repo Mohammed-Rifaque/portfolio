@@ -1,7 +1,7 @@
 "use client";
 
 import { Send } from "@carbon/icons-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "@/components/Toaster";
 import {
   validateForm,
@@ -43,7 +43,7 @@ type Grecaptcha = {
   execute: (key: string, o: { action: string }) => Promise<string>;
 };
 
-/** Loads Google reCAPTCHA v3 only once someone starts filling in a form. */
+/** Loads Google reCAPTCHA v3 once: shortly after the page settles, or sooner if someone starts the form. */
 let loading: Promise<Grecaptcha | null> | null = null;
 function loadRecaptcha(lang: string): Promise<Grecaptcha | null> {
   if (!SITE_KEY) return Promise.resolve(null);
@@ -112,6 +112,14 @@ export function ContactForm({
     setStartedAt((s) => s || Date.now());
     void loadRecaptcha(locale);
   }
+
+  // Load reCAPTCHA once the page has settled, so its badge is on show without slowing the first paint.
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const go = () => void loadRecaptcha(locale);
+    const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(go, { timeout: 4000 }) : go()), 2500);
+    return () => clearTimeout(t);
+  }, [locale]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
