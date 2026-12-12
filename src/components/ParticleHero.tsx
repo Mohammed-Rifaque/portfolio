@@ -612,7 +612,10 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       // On a tall phone screen the shapes would run off both sides: shrink them to the width.
       const narrow = Math.min(1, w / Math.max(h, 1) / 1.3);
       const full = 2.9 * fit * narrow;
-      scale += ((focused ? full * zoom.current : 2.6) - scale) * 0.08;
+      // In the page, the scene is sized by height; on a phone the box is about square, so the
+      // shapes (and the logo most of all) touched both edges. Shrink to the width there as well.
+      const inline = 2.6 * Math.min(1, w / Math.max(h, 1) / 1.05);
+      scale += ((focused ? full * zoom.current : inline) - scale) * 0.08;
       gl.uniform1f(U.scale, scale);
       gl.uniform1f(U.zoom, Math.max(1, scale / full));
       pointer.x += (pointer.tx - pointer.x) * 0.15;
@@ -703,7 +706,13 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       tilt.ty = 0;
     };
     const onScroll = () => {
-      scrollTarget = Math.min(1, Math.max(0, window.scrollY / Math.max(window.innerHeight * 0.85, 1)));
+      // On a phone the scene sits below the intro text, so it is only reached by scrolling. Counting
+      // from the top of the page scattered it before it was even on screen; count from the point
+      // where the scene itself starts to leave (its top reaching the header) instead.
+      const r = canvas.getBoundingClientRect();
+      const top = r.top + window.scrollY;
+      const from = top + r.height <= window.innerHeight ? 0 : Math.max(0, top - 80);
+      scrollTarget = Math.min(1, Math.max(0, (window.scrollY - from) / Math.max(window.innerHeight * 0.85, 1)));
     };
     onScroll();
     const themeObs = new MutationObserver(() => {
