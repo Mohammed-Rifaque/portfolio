@@ -171,7 +171,7 @@ export const getLanguageSettings = cache(async (): Promise<{ hidden: Locale[]; o
   const empty = { hidden: [], overrides: {} };
   if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) return empty;
   try {
-    const client = createClient({ space: CONTENTFUL_SPACE_ID, environment: CONTENTFUL_ENVIRONMENT || "master", accessToken: CONTENTFUL_ACCESS_TOKEN });
+    const client = createClient({ timeout: 8000, retryLimit: 1, space: CONTENTFUL_SPACE_ID, environment: CONTENTFUL_ENVIRONMENT || "master", accessToken: CONTENTFUL_ACCESS_TOKEN });
     const { items } = await client.getEntries({ content_type: "translation", limit: 50 });
     const hidden: Locale[] = [];
     const overrides: Partial<Record<Locale, Record<string, string>>> = {};
@@ -191,7 +191,7 @@ export const getLanguageSettings = cache(async (): Promise<{ hidden: Locale[]; o
 async function fetchContent(locale: Locale, withPreview: boolean): Promise<PortfolioContent> {
   const preview = withPreview && Boolean(CONTENTFUL_PREVIEW_TOKEN) && (await draftMode()).isEnabled;
 
-  const client = createClient({
+  const client = createClient({ timeout: 8000, retryLimit: 1,
     space: CONTENTFUL_SPACE_ID!,
     environment: CONTENTFUL_ENVIRONMENT || "master",
     accessToken: preview ? CONTENTFUL_PREVIEW_TOKEN! : CONTENTFUL_ACCESS_TOKEN!,
@@ -295,7 +295,7 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
 export const listThemes = cache(async (): Promise<{ name: string; css: string }[]> => {
   if (!CONTENTFUL_SPACE_ID || !CONTENTFUL_ACCESS_TOKEN) return [];
   try {
-    const client = createClient({ space: CONTENTFUL_SPACE_ID, environment: CONTENTFUL_ENVIRONMENT || "master", accessToken: CONTENTFUL_ACCESS_TOKEN });
+    const client = createClient({ timeout: 8000, retryLimit: 1, space: CONTENTFUL_SPACE_ID, environment: CONTENTFUL_ENVIRONMENT || "master", accessToken: CONTENTFUL_ACCESS_TOKEN });
     const res = await client.getEntries({ content_type: "theme", limit: 30 });
     return res.items
       .map((e) => {

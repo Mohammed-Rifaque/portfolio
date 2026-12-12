@@ -53,7 +53,7 @@ export const getForm = cache(
     )
       return fallback;
     try {
-      const client = createClient({
+      const client = createClient({ timeout: 8000, retryLimit: 1,
         space: CONTENTFUL_SPACE_ID,
         environment: CONTENTFUL_ENVIRONMENT || "master",
         accessToken: CONTENTFUL_ACCESS_TOKEN,

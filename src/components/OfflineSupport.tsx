@@ -50,9 +50,12 @@ export function OfflineSupport({ locale }: { locale: Locale }) {
           reg.addEventListener("updatefound", () => watch(reg.installing));
         })
         .catch(() => {});
+      // Reload only when a new version replaces an old one. On a first visit the worker also takes
+      // control (there was none before), and reloading then would interrupt someone already reading.
+      const hadController = Boolean(navigator.serviceWorker.controller);
       let reloaded = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (reloaded) return;
+        if (reloaded || !hadController) return;
         reloaded = true;
         location.reload();
       });

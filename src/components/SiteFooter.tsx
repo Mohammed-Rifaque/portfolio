@@ -54,13 +54,13 @@ export async function SiteFooter({
           <p className="mt-3 max-w-xs text-sm text-muted">{profile.title}</p>
         </div>
         <nav aria-label={t.landmarks.footer}>
-          <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-0.5 text-sm">
             {/* A page with the same name as a section (e.g. "About") replaces it, so two links never share a label. */}
             {sections.filter((id) => !pages.some((p) => (p.menuLabel || p.title) === t.nav[id])).map((id) => (
               <li key={id}>
                 <Link
                   href={`${base}#${id}`}
-                  className="text-muted transition hover:text-accent"
+                  className="inline-block py-1 text-muted transition hover:text-accent"
                 >
                   {t.nav[id]}
                 </Link>
@@ -70,7 +70,7 @@ export async function SiteFooter({
               <li key={p.slug}>
                 <Link
                   href={`/${locale}/${p.slug}`}
-                  className="text-muted transition hover:text-accent"
+                  className="inline-block py-1 text-muted transition hover:text-accent"
                 >
                   {p.menuLabel || p.title}
                 </Link>
@@ -101,21 +101,21 @@ export async function SiteFooter({
           © {new Date().getFullYear()} {profile.name}. {f.rights}{" "}
           <span className="mx-1">·</span> {f.built}
           <span className="mx-1">·</span>
-          <Link className="transition hover:text-accent" href="/resume-builder">
+          <Link className="inline-block py-1.5 transition hover:text-accent" href="/resume-builder">
             Resume builder
           </Link>
           <span className="mx-1">·</span>
-          <Link className="transition hover:text-accent" href="/legal/privacy">
+          <Link className="inline-block py-1.5 transition hover:text-accent" href="/legal/privacy">
             Privacy
           </Link>
           <span className="mx-1">·</span>
-          <Link className="transition hover:text-accent" href="/legal/terms">
+          <Link className="inline-block py-1.5 transition hover:text-accent" href="/legal/terms">
             Terms
           </Link>
         </p>
         <a
           href="#top"
-          className="inline-flex items-center gap-1.5 transition hover:text-accent"
+          className="inline-flex items-center gap-1.5 py-1.5 transition hover:text-accent"
         >
           <ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />
           {f.top}

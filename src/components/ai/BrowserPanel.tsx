@@ -2,7 +2,7 @@
 
 import { Add, ArrowLeft, ArrowRight, Close, Document, Earth, Launch, Locked, Maximize, Minimize, Plug, Renew, Star, StarFilled, TextScale, TrashCan } from "@carbon/icons-react";
 import { useEffect, useRef, useState } from "react";
-import type { BrowsePage } from "@/app/api/ai/browse/route";
+import type { BrowsePage } from "@/lib/browse";
 
 export const BROWSER_HOME = "rifaq:home";
 

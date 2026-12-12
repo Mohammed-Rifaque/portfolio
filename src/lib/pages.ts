@@ -288,7 +288,7 @@ async function client(withPreview: boolean) {
     withPreview &&
     Boolean(CONTENTFUL_PREVIEW_TOKEN) &&
     (await draftMode()).isEnabled;
-  return createClient({
+  return createClient({ timeout: 8000, retryLimit: 1,
     space: CONTENTFUL_SPACE_ID!,
     environment: CONTENTFUL_ENVIRONMENT || "master",
     accessToken: preview ? CONTENTFUL_PREVIEW_TOKEN! : CONTENTFUL_ACCESS_TOKEN!,

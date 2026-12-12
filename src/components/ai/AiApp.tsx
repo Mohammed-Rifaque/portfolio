@@ -1353,21 +1353,21 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                   title={current?.web ? "Search the web for up-to-date answers" : "Web search works with Gemini models"}
                   onClick={() => setWeb((w) => !w)}
                 >
-                  <Earth className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">{t("web")}</span>
+                  <Earth className="h-4 w-4" aria-hidden="true" /><span className="ai-tl ms-1 text-xs">{t("web")}</span>
                 </button>
                 {canFolder && (
                   <button type="button" className={`ai-icon-btn ${folder ? "is-on" : ""}`} aria-pressed={Boolean(folder)} title={folder ? `Close the folder "${folder.name}"` : "Open a code folder from your computer and ask about it"} onClick={pickFolder}>
-                    <Folder className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden max-w-24 truncate text-xs xl:inline">{folder ? folder.name : "Folder"}</span>
+                    <Folder className="h-4 w-4" aria-hidden="true" /><span className="ai-tl ms-1 max-w-24 truncate text-xs">{folder ? folder.name : "Folder"}</span>
                   </button>
                 )}
                 <button type="button" className={`ai-icon-btn ${browser ? "is-on" : ""}`} aria-pressed={Boolean(browser)} title="Open the Rifaq.ai browser beside the chat" onClick={() => (browser ? setBrowser(null) : openBrowser())}>
-                  <ApplicationWeb className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Browser</span>
+                  <ApplicationWeb className="h-4 w-4" aria-hidden="true" /><span className="ai-tl ms-1 text-xs">Browser</span>
                 </button>
                 <button type="button" className={`ai-icon-btn ${mode === "research" ? "is-on" : ""}`} aria-pressed={mode === "research"} disabled={!current?.web} title="Deep research: searches the web from several angles and writes a report" onClick={() => setMode((m) => (m === "research" ? "chat" : "research"))}>
-                  <Microscope className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Research</span>
+                  <Microscope className="h-4 w-4" aria-hidden="true" /><span className="ai-tl ms-1 text-xs">Research</span>
                 </button>
                 <button type="button" className={`ai-icon-btn ${mode === "image" ? "is-on" : ""}`} aria-pressed={mode === "image"} title="Create an image from your description" onClick={() => setMode((m) => (m === "image" ? "chat" : "image"))}>
-                  <ImageIcon className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Image</span>
+                  <ImageIcon className="h-4 w-4" aria-hidden="true" /><span className="ai-tl ms-1 text-xs">Image</span>
                 </button>
                 <label className="sr-only" htmlFor="ai-style">
                   {t("style")}

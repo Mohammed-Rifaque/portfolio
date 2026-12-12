@@ -71,3 +71,13 @@ at least once an hour.
 - English lives at `/en` (the root `/` redirects there) and Arabic at `/ar`, with full right-to-left layout and the IBM Plex Sans Arabic font. The header has a language switcher.
 - Contentful has an **Arabic (`ar`)** locale that falls back to English. Translatable fields: profile name/title/tagline/about/location, skill group names, experience role/location/period/highlights, and project title/client/summary. Anything left empty in Arabic shows the English text.
 - Interface labels that aren't in Contentful (menu, buttons, section titles) are in `src/lib/i18n.ts`.
+
+## Tests
+
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Jest unit tests (`tests/unit`): helpers, form validation, the Rifaq.ai browser panel |
+| `npm run test:e2e` | Playwright in Google Chrome at desktop, tablet and phone sizes (`tests/e2e`) |
+| `npm run test:selenium` | Selenium smoke tests in Google Chrome (`tests/selenium`) |
+
+The browser tests expect the site on `http://localhost:3100`; Playwright starts the dev server itself if nothing is running. They are much faster against a production build: `npm run build`, `npm run start -- -p 3101`, then `E2E_BASE_URL=http://127.0.0.1:3101 npm run test:e2e`. Test visits never reach the real statistics, and the contact form test intercepts its request, so no email is sent.

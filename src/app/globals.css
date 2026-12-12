@@ -1114,6 +1114,11 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
   opacity: calc(var(--cover, 0) * 0.55);
   pointer-events: none;
 }
+/* The reveal's clip-path makes .case-media its own layer, which trapped its buttons (preview eye,
+   slide dots) underneath the card's stretched link: clicking them opened the project instead.
+   Lift the media above the link, let clicks on the picture fall through to it, keep the buttons live. */
+.case-media { z-index: 1; pointer-events: none; }
+.case-media button, .case-media a { pointer-events: auto; }
 /* One-shot (not scroll-linked): a sticky panel stops moving mid-entry, which froze a scroll-driven
    reveal half way and left screenshots cropped. StackDepth adds .is-in once a panel is in view. */
 @media (prefers-reduced-motion: no-preference) {
@@ -1481,7 +1486,12 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
 /* Narrow phones: the style picker gives up width so the send button keeps its size. */
 .ai-send, .ai-composer .ai-icon-btn { flex-shrink: 0; }
 #ai-style { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
-@media (max-width: 359px) { .ai-tools { flex-wrap: wrap; row-gap: .25rem; } }
+/* The toolbar adapts to the composer's own width (a side panel can halve it), not the window's:
+   labels only when there is room, and the buttons wrap instead of pushing Send out of view. */
+.ai-composer { container-type: inline-size; }
+.ai-tools { flex-wrap: wrap; row-gap: .25rem; }
+.ai-tl { display: none; }
+@container (min-width: 46rem) { .ai-tl { display: inline; } }
 .ai-send:hover:not(:disabled) { transform: scale(1.06); }
 .ai-send:disabled { opacity: .3; }
 
