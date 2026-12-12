@@ -1,6 +1,6 @@
 "use client";
 
-import { Application, Checkmark, Code, Copy, Image as ImageIcon, PlayFilledAlt, Save } from "@carbon/icons-react";
+import { Application, Checkmark, Code, Copy, Earth, Image as ImageIcon, PlayFilledAlt, Save } from "@carbon/icons-react";
 import { memo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -36,6 +36,29 @@ export function splitArtifacts(md: string, msgKey: string): { md: string; artifa
     return `\n\`\`\`artifact-ref\n${i}\n\`\`\`\n`;
   });
   return { md: out, artifacts };
+}
+
+/** Addresses the reply asks the Rifaq.ai browser to open: finished ```browser blocks, in order. */
+export function browserUrls(md: string) {
+  return [...md.matchAll(/```browser[ \t]*\n?[ \t]*([^\s`]+)[ \t]*\n?```/g)].map((m) => m[1]);
+}
+
+function BrowserCard({ url, onOpen }: { url: string; onOpen?: (url: string) => void }) {
+  let host = url;
+  try {
+    host = new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, "");
+  } catch {}
+  return (
+    <button type="button" onClick={() => onOpen?.(url)} className="ai-artifact-card">
+      <span className="ai-artifact-icon" aria-hidden="true">
+        <Earth className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1 text-start">
+        <span className="block truncate font-medium text-text">{host}</span>
+        <span className="block truncate text-xs text-muted">Open in the Rifaq.ai browser · {url}</span>
+      </span>
+    </button>
+  );
 }
 
 const RUNNABLE: Record<string, Artifact["type"]> = { html: "html", htm: "html", svg: "svg", xml: "svg", js: "js", javascript: "js", mjs: "js", jsx: "react", tsx: "react", react: "react" };
@@ -134,7 +157,9 @@ export const AiMarkdown = memo(function AiMarkdown({
   onOpenArtifact,
   activeKey,
   onSaveFile,
+  onOpenUrl,
 }: {
+  onOpenUrl?: (url: string) => void;
   onSaveFile?: (path: string, code: string) => Promise<string>;
   text: string;
   msgKey: string;
@@ -155,6 +180,10 @@ export const AiMarkdown = memo(function AiMarkdown({
             if (lang === "artifact-ref") {
               const a = artifacts[Number(raw.trim())];
               return a ? <ArtifactCard a={a} onOpen={onOpenArtifact} active={activeKey === a.key} /> : null;
+            }
+            if (lang === "browser") {
+              const url = (raw.trim() || String((node?.data as { meta?: unknown } | undefined)?.meta ?? "")).split(/\s/)[0];
+              return url ? <BrowserCard url={url} onOpen={onOpenUrl} /> : null;
             }
             // A block that names its file (```ts path=src/x.ts) can be saved into the open folder.
             const meta = String((node?.data as { meta?: unknown } | undefined)?.meta ?? "");

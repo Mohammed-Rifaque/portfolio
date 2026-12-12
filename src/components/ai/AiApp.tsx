@@ -1,12 +1,13 @@
 "use client";
 
-import { AddComment, ArrowUp, Branch, Copy, Download, Earth, Folder, FolderMoveTo, FolderOff, Home, Logout, Microscope, Pin, Renew, Share, SidePanelClose, SidePanelOpen, TrashCan, Unlink, VolumeUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit,  Image as ImageIcon, Light,  Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
+import { AddComment, ApplicationWeb, ArrowUp, Branch, Copy, Download, Earth, Folder, FolderMoveTo, FolderOff, Home, Logout, Microscope, Pin, Renew, Share, SidePanelClose, SidePanelOpen, TrashCan, Unlink, VolumeUp, Asleep, Attachment, Headset, Search, Settings, Close, Document, DocumentPdf, Edit,  Image as ImageIcon, Light,  Microphone, MicrophoneFilled, OverflowMenuHorizontal, Plug, PinFilled, StopFilledAlt } from "@carbon/icons-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { AiMark } from "@/components/Logo";
-import { AiMarkdown, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
+import { AiMarkdown, browserUrls, countArtifacts, splitArtifacts, type Artifact } from "./AiMarkdown";
+import { BROWSER_HOME, BrowserPanel, toAddress } from "./BrowserPanel";
 import { ArtifactPanel } from "./ArtifactPanel";
 import { AiSettings, type Project } from "./AiSettings";
 import { folderContext, folderSupported, openFolder, saveToFolder, type CodeFolder } from "@/lib/aiFolder";
@@ -148,6 +149,13 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
   const [q, setQ] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [runArtifact, setRunArtifact] = useState<Artifact | null>(null);
+  // The browser panel: what it was last asked to open (n changes on every request).
+  const [browser, setBrowser] = useState<{ url: string; n: number } | null>(null);
+  const openBrowser = (url = "") => {
+    setActiveKey(null);
+    setRunArtifact(null);
+    setBrowser((b) => ({ url: toAddress(url) || BROWSER_HOME, n: (b?.n ?? 0) + 1 }));
+  };
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -349,6 +357,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     let followed = 0;
+    let browsed = 0;
     try {
       const r = await fetch("/api/ai/chat", {
         method: "POST",
@@ -427,7 +436,14 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
         if (opened > followed) {
           followed = opened;
           setRunArtifact(null);
+          setBrowser(null);
           setActiveKey(`${aKey}:${opened - 1}`);
+        }
+        // A finished ```browser block opens that address in the browser panel.
+        const urls = browserUrls(text);
+        if (urls.length > browsed) {
+          browsed = urls.length;
+          openBrowser(urls[urls.length - 1]);
         }
       }
       const [text, trailer] = all.split(END);
@@ -1162,7 +1178,9 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                           msgKey={m.key}
                           activeKey={active?.key}
                           onSaveFile={folder ? onSaveFile : undefined}
+                          onOpenUrl={openBrowser}
                           onOpenArtifact={(a) => {
+                            setBrowser(null);
                             if (a.key.startsWith("run:")) {
                               setActiveKey(null);
                               setRunArtifact({ ...a, key: `run:${uid()}` });
@@ -1342,6 +1360,9 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                     <Folder className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden max-w-24 truncate text-xs xl:inline">{folder ? folder.name : "Folder"}</span>
                   </button>
                 )}
+                <button type="button" className={`ai-icon-btn ${browser ? "is-on" : ""}`} aria-pressed={Boolean(browser)} title="Open the Rifaq.ai browser beside the chat" onClick={() => (browser ? setBrowser(null) : openBrowser())}>
+                  <ApplicationWeb className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Browser</span>
+                </button>
                 <button type="button" className={`ai-icon-btn ${mode === "research" ? "is-on" : ""}`} aria-pressed={mode === "research"} disabled={!current?.web} title="Deep research: searches the web from several angles and writes a report" onClick={() => setMode((m) => (m === "research" ? "chat" : "research"))}>
                   <Microscope className="h-4 w-4" aria-hidden="true" /><span className="ms-1 hidden text-xs xl:inline">Research</span>
                 </button>
@@ -1399,6 +1420,22 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
       </main>
 
       {/* ── Artifact panel ───────────────────────────────────── */}
+      {browser && !active && (
+        <BrowserPanel
+          request={browser}
+          onClose={() => setBrowser(null)}
+          onAsk={(prompt, page) => {
+            const text = `${page.title}\n${page.url}\n\n${[page.description, ...page.blocks.map((b) => (b.k === "h" ? `\n## ${b.t}` : b.k === "li" ? `- ${b.t}` : b.t))].filter(Boolean).join("\n")}`.slice(0, 150_000);
+            const file = { name: `${page.title.replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 60) || "page"}.txt`, type: "text/plain", size: text.length, text };
+            if (prompt && !busy) send({ text: prompt, files: [file] });
+            else {
+              setFiles((f) => (f.length >= 5 ? f : [...f, file]));
+              if (prompt) setInput(prompt);
+              inputRef.current?.focus();
+            }
+          }}
+        />
+      )}
       {active && (
         <ArtifactPanel
           key={active.key}
