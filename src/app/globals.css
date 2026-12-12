@@ -858,7 +858,7 @@ button:focus:not(:focus-visible) {
 .grecaptcha-badge { left: 0 !important; right: auto !important; bottom: 1.25rem !important; width: 70px !important; overflow: hidden !important; z-index: 40; border-radius: 0 4px 4px 0; transition: width .3s ease !important; }
 .grecaptcha-badge:hover { width: 256px !important; }
 /* Right-to-left pages keep the chat button on the left, so the badge moves to the right. */
-[dir="rtl"] .grecaptcha-badge { left: auto !important; right: 0 !important; border-radius: 4px 0 0 4px; }
+[dir="rtl"] .grecaptcha-badge { left: auto !important; right: 0 !important; border-radius: 4px 0 0 4px; direction: ltr; }
 @media print { .grecaptcha-badge { display: none !important; } }
 html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { visibility: hidden; }
 
