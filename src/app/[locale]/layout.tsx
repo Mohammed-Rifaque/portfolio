@@ -14,6 +14,7 @@ import {
 import { getContent, themeCss } from "@/lib/content";
 import { LOCALE_INFO, LOCALES, dir, isLocale, ui } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
+import { ThemeKeeper } from "@/components/ThemeKeeper";
 import { OfflineSupport } from "@/components/OfflineSupport";
 import { ChatWidgetLazy as ChatWidget } from "@/components/ChatWidgetLazy";
 import { Toaster } from "@/components/Toaster";
@@ -93,6 +94,7 @@ export default async function RootLayout({ children, params }: Readonly<{ childr
         <style dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />
       </head>
       <body className={`${body.variable} ${display.variable} ${arabic.variable} ${scripts} font-sans antialiased`}>
+        <ThemeKeeper />
         {children}
         <OfflineSupport locale={locale} />
         <Toaster closeLabel={ui[locale].close} />
