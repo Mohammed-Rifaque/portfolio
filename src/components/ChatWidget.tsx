@@ -22,6 +22,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Locale } from "@/lib/i18n";
+import { pickVoice, speakFresh, stopSpeaking } from "@/lib/speech";
 import { track } from "@/lib/track";
 
 /**
@@ -522,28 +523,6 @@ const forSpeech = (s: string) =>
     .replace(/\p{Extended_Pictographic}/gu, "")
     .trim();
 
-/**
- * The most natural installed voice for a language: premium/enhanced/neural/Google voices first,
- * then the exact region (en-IN on an Indian browser, en-GB in the UK…), then on-device voices.
- */
-function pickVoice(voices: SpeechSynthesisVoice[], lang: string): SpeechSynthesisVoice | undefined {
-  const region = (typeof navigator !== "undefined" ? navigator.language : "").toLowerCase();
-  const score = (v: SpeechSynthesisVoice) => {
-    const name = v.name.toLowerCase();
-    let n = 0;
-    if (/premium|enhanced|natural|neural|wavenet|studio/.test(name)) n += 8;
-    if (/google|microsoft .* online/.test(name)) n += 4;
-    if (v.lang.toLowerCase() === region) n += 2;
-    if (v.localService) n += 1;
-    // Novelty and whisper voices on macOS sound like a toy.
-    if (/bad news|bells|boing|bubbles|cellos|wobble|zarvox|whisper|trinoids|organ|jester|superstar|albert|bahh|grandma|grandpa|junior|ralph|fred|kathy/.test(name)) n -= 20;
-    return n;
-  };
-  return voices
-    .filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang))
-    .sort((a, b) => score(b) - score(a))[0];
-}
-
 /** Chrome silently stops utterances longer than ~15 s, so speak sentence-sized chunks. */
 const speechChunks = (s: string) =>
   forSpeech(s)
@@ -831,7 +810,7 @@ export function ChatWidget({
     () => () => {
       abortRef.current?.ctrl.abort();
       recRef.current?.abort();
-      if ("speechSynthesis" in window) speechSynthesis.cancel();
+      if ("speechSynthesis" in window) stopSpeaking();
     },
     [],
   );
@@ -840,7 +819,7 @@ export function ChatWidget({
   useEffect(() => {
     const onHide = () => {
       if (document.hidden && "speechSynthesis" in window)
-        speechSynthesis.cancel();
+        stopSpeaking();
     };
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
@@ -907,10 +886,9 @@ export function ChatWidget({
       if (source !== "local") cloudSpeak(text, replyLang(text, locale));
       return;
     }
-    speechSynthesis.cancel();
-    const say = () => {
+    // Waits for the voices and a short settle, so the first words are not swallowed.
+    speakFresh((voices) => {
       const lang = replyLang(text, locale);
-      const voices = speechSynthesis.getVoices();
       const v = pickVoice(voices, lang);
       // No voice installed for this language (e.g. Malayalam or Urdu on many Macs): an English
       // voice would read it as gibberish, so say so instead.
@@ -935,10 +913,7 @@ export function ChatWidget({
         u.onerror = () => setSpeaking(false);
         speechSynthesis.speak(u);
       });
-    };
-    // Voices load asynchronously the first time.
-    if (speechSynthesis.getVoices().length) say();
-    else speechSynthesis.addEventListener("voiceschanged", say, { once: true });
+    });
   }
 
   /** Cloud read-aloud for languages the device can't speak (e.g. Malayalam, Urdu on macOS). */
@@ -979,7 +954,7 @@ export function ChatWidget({
     recRef.current?.abort();
     ttsAbort.current?.abort();
     audioRef.current?.pause();
-    if (canSpeak) speechSynthesis.cancel();
+    if (canSpeak) stopSpeaking();
     cancelAnimationFrame(pulseRaf.current);
     setLevel(0);
     setSpeaking(false);
@@ -1200,7 +1175,7 @@ export function ChatWidget({
     }
     const Ctor = getRecognition();
     if (!Ctor || busy) return;
-    if (canSpeak) speechSynthesis.cancel();
+    if (canSpeak) stopSpeaking();
     let rec: Recognition;
     try {
       rec = new Ctor();
@@ -1303,7 +1278,7 @@ export function ChatWidget({
       if (e.key === "Escape") {
         cancelRequest("close");
         recRef.current?.abort();
-        if ("speechSynthesis" in window) speechSynthesis.cancel();
+        if ("speechSynthesis" in window) stopSpeaking();
         setOpen(false);
         buttonRef.current?.focus();
       }
@@ -1445,7 +1420,7 @@ export function ChatWidget({
                 type="button"
                 onClick={() => {
                   if (voice) {
-                    speechSynthesis.cancel();
+                    stopSpeaking();
                     setSpeaking(false);
                     stopVoice();
                   } else track("chat_voice", { kind: "tts_on" });

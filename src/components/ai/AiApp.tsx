@@ -12,6 +12,7 @@ import { ArtifactPanel } from "./ArtifactPanel";
 import { AiSettings, type Project } from "./AiSettings";
 import { folderContext, folderSupported, openFolder, saveToFolder, type CodeFolder } from "@/lib/aiFolder";
 import { AI_LANGS, aiT, isAiLang, type AiKey, type AiLang } from "@/lib/aiI18n";
+import { pickVoice, speakFresh, stopSpeaking } from "@/lib/speech";
 
 type StoredFile = { name: string; type: string; size: number; text?: string; data?: string };
 type PendingFile = StoredFile & { data?: string; preview?: string };
@@ -673,19 +674,26 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
   function speak(m: Msg, onDone?: () => void) {
     if (!("speechSynthesis" in window)) return onDone?.();
     if (speakingKey === m.key && !onDone) {
-      speechSynthesis.cancel();
+      stopSpeaking();
       setSpeakingKey(null);
       return;
     }
-    speechSynthesis.cancel();
-    const parts = plain(splitArtifacts(m.content, m.key).md).match(/[^.!?]+[.!?]*/g) ?? [];
+    const parts = (plain(splitArtifacts(m.content, m.key).md).match(/[^.!?\n]+[.!?]*/g) ?? []).map((p) => p.trim()).filter(Boolean);
     if (!parts.length) return onDone?.();
-    parts.forEach((p, i) => {
-      const u = new SpeechSynthesisUtterance(p.trim());
-      u.rate = 1.03;
-      if (lang !== "en") u.lang = voiceLang;
-      if (i === parts.length - 1) u.onend = () => (setSpeakingKey(null), onDone?.());
-      speechSynthesis.speak(u);
+    speakFresh((voices) => {
+      // The browser's default voice is often a robotic one: choose the most natural one installed.
+      const v = pickVoice(voices, voiceLang);
+      parts.forEach((p, i) => {
+        const u = new SpeechSynthesisUtterance(p);
+        u.rate = 1;
+        u.lang = v?.lang ?? voiceLang;
+        if (v) u.voice = v;
+        if (i === parts.length - 1) {
+          u.onend = () => (setSpeakingKey(null), onDone?.());
+          u.onerror = () => setSpeakingKey(null);
+        }
+        speechSynthesis.speak(u);
+      });
     });
     setSpeakingKey(m.key);
   }
@@ -1393,7 +1401,7 @@ export function AiApp({ user, limit, models, themes = [], needsKey = false }: { 
                     if (on) toggleMic(true);
                     else {
                       recRef.current?.stop();
-                      if ("speechSynthesis" in window) speechSynthesis.cancel();
+                      if ("speechSynthesis" in window) stopSpeaking();
                       setSpeakingKey(null);
                     }
                   }}
