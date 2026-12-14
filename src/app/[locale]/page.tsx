@@ -9,6 +9,7 @@ import { getContent } from "@/lib/content";
 import { SITE_URL } from "@/lib/site";
 import { formatDuration, formatMonth, isLocale, LOCALE_INFO, LOCALES, ui } from "@/lib/i18n";
 import { RevealObserver } from "@/components/RevealObserver";
+import { TiltCards } from "@/components/TiltCards";
 import { BackToTop } from "@/components/BackToTop";
 import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, ResumeIcon } from "@/components/icons";
 import { AskAssistant } from "@/components/AskAssistant";
@@ -461,6 +462,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               return (
                 <article
                   key={p.slug}
+                  data-tilt="2.5"
                   style={{ "--i": i } as React.CSSProperties}
                   className={`case stack-panel group relative grid gap-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_-12px_40px_-24px_rgb(0_0_0/0.45)] sm:p-7 ${featured ? "" : `md:grid-cols-[1.15fr_1fr] md:items-center md:gap-10 ${flip ? "md:[&>*:first-child]:order-last" : ""}`}`}
                 >
@@ -560,14 +562,14 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <Section id="contact" n={5} kicker={t.contact.kicker} title={t.contact.title}>
           <p data-reveal className="max-w-xl text-lg leading-relaxed text-muted">{t.contact.text}</p>
           <div data-reveal className="mt-8 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <a href={`mailto:${profile.email}`} data-track="contact_click" data-track-method="email" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent min-w-0">
+            <a href={`mailto:${profile.email}`} data-track="contact_click" data-tilt="6" data-track-method="email" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent min-w-0">
               <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                 <MailIcon />
               </span>
               <span className="min-w-0 break-all text-[0.9375rem]" dir="ltr">{profile.email}</span>
             </a>
             {profile.linkedin && (
-              <a href={profile.linkedin} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="linkedin" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+              <a href={profile.linkedin} target="_blank" rel="noreferrer" data-track="contact_click" data-tilt="6" data-track-method="linkedin" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
                 <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                   <LinkedInIcon />
                 </span>
@@ -575,7 +577,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               </a>
             )}
             {profile.github && (
-              <a href={profile.github} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="github" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+              <a href={profile.github} target="_blank" rel="noreferrer" data-track="contact_click" data-tilt="6" data-track-method="github" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
                 <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                   <GitHubIcon />
                 </span>
@@ -601,6 +603,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
 
       <SiteFooter locale={locale} profile={profile} />
       <RevealObserver />
+      <TiltCards />
       <BackToTop label={t.footer.top} />
       <ClickTracker />
     </>
