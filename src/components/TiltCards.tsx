@@ -48,7 +48,21 @@ export function TiltCards() {
         card.removeEventListener("pointerleave", leave);
       };
     });
-    return () => cleanups.forEach((c) => c());
+    // Scrolling with the wheel moves a card out from under a still pointer without a pointerleave,
+    // so settle any tilted card as soon as the page scrolls.
+    const settle = () => {
+      for (const card of cards) {
+        if (!card.classList.contains("is-tilting")) continue;
+        card.classList.remove("is-tilting");
+        card.style.setProperty("--tx", "0deg");
+        card.style.setProperty("--ty", "0deg");
+      }
+    };
+    window.addEventListener("scroll", settle, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", settle);
+      cleanups.forEach((c) => c());
+    };
   }, []);
 
   return null;
