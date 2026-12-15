@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
 /** One job's stack: every technology listed on it was in use from start to end. */
 export type TechSpan = { company: string; role: string; start: string; end: string; technologies: string[] };
 
-type Row = { name: string; months: number; spans: { s: Date; e: Date; company: string }[] };
+type Row = { name: string; months: number; order: number; spans: { s: Date; e: Date; company: string }[] };
 
 const ROW = 30;
 const AXIS = 26;
 const LABEL = 112;
-const MAX_ROWS = 10;
+const MAX_ROWS = 12;
 
 const monthsBetween = (a: Date, b: Date) => Math.max(1, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth());
 
@@ -79,19 +79,22 @@ export function TechTimeline({
     if (!j.start) continue;
     const s = new Date(j.start);
     const e = j.end ? new Date(j.end) : now;
-    for (const t of new Set(j.technologies.map((x) => x.trim()).filter(Boolean))) {
+    [...new Set(j.technologies.map((x) => x.trim()).filter(Boolean))].forEach((t, i) => {
       const key = t.toLowerCase();
-      const row = byName.get(key) ?? { name: t, months: 0, spans: [] };
+      const row = byName.get(key) ?? { name: t, months: 0, order: i, spans: [] };
+      row.order = Math.min(row.order, i);
       row.spans.push({ s, e, company: j.company });
       byName.set(key, row);
-    }
+    });
   }
   const rows = [...byName.values()]
     .map((r) => {
       const spans = merge(r.spans);
       return { ...r, spans, months: spans.reduce((a, x) => a + monthsBetween(x.s, x.e), 0) };
     })
-    .sort((a, b) => b.months - a.months || a.name.localeCompare(b.name))
+    // Ties (same months, e.g. everything from one job) follow the order the stack is listed in the CMS,
+    // which puts the headline tools (Next.js, Vue) ahead of supporting ones (Azure DevOps, Docker).
+    .sort((a, b) => b.months - a.months || a.order - b.order || a.name.localeCompare(b.name))
     .slice(0, MAX_ROWS);
   if (rows.length < 3) return null;
 
