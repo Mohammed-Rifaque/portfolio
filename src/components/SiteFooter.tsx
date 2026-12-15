@@ -102,15 +102,15 @@ export async function SiteFooter({
           <span className="mx-1">·</span> {f.built}
           <span className="mx-1">·</span>
           <Link className="inline-block py-1.5 transition hover:text-accent" href="/resume-builder">
-            Resume builder
+            {f.resume}
           </Link>
           <span className="mx-1">·</span>
           <Link className="inline-block py-1.5 transition hover:text-accent" href="/legal/privacy">
-            Privacy
+            {f.privacy}
           </Link>
           <span className="mx-1">·</span>
           <Link className="inline-block py-1.5 transition hover:text-accent" href="/legal/terms">
-            Terms
+            {f.terms}
           </Link>
         </p>
         <a

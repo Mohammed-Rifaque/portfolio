@@ -90,7 +90,14 @@ export const getForm = cache(
           def.successMessage,
           ...def.fields.flatMap((f) => [f.label, f.placeholder]),
         ];
-        const map = await translateStrings(strings, locale, overrides[locale]);
+        // The site's own form strings (messages/*.json) are the default translation for CMS text that
+        // matches the English built-in form, so the contact form never waits on machine translation.
+        const builtIn: Record<string, string> = {};
+        for (const [k, en] of Object.entries(ui.en.form)) {
+          const local = (ui[locale].form as Record<string, unknown>)[k];
+          if (typeof en === "string" && typeof local === "string" && local.trim()) builtIn[en] = local;
+        }
+        const map = await translateStrings(strings, locale, { ...builtIn, ...overrides[locale] });
         const t = (s: string) => (s && map.get(s)) || s;
         // Dropdown options are kept as-is so submitted values always match the definition.
         def = {

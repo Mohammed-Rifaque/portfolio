@@ -80,7 +80,10 @@
   "footer": {
     "built": "Built with Next.js, Contentful and Tailwind CSS",
     "top": "Back to top",
-    "rights": "All rights reserved."
+    "rights": "All rights reserved.",
+    "resume": "Resume builder",
+    "privacy": "Privacy",
+    "terms": "Terms"
   },
   "offline": {
     "off": "You're offline. Showing the last saved version of this page.",
