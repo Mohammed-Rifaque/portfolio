@@ -49,6 +49,7 @@
   "menu": "Menu",
   "backToWork": "All projects",
   "visitSite": "Visit live site",
+  "newTab": "(opens in a new tab)",
   "builtWith": "Built with",
   "gallery": "Screenshots",
   "myRole": "What I did",
@@ -205,6 +206,8 @@
     "tech": "Technologies",
     "techTitle": "Technologies over time",
     "techHint": "Hover a row to see where each was used.",
+    "techAll": "Show all ({n})",
+    "techLess": "Show fewer",
     "yrs": "yrs"
   }
 }

@@ -552,6 +552,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           <TechTimeline
             title={t.glance.techTitle}
             hint={t.glance.techHint}
+            showAll={t.glance.techAll}
+            showLess={t.glance.techLess}
             yrs={t.glance.yrs}
             locale={LOCALE_INFO[locale].intl}
             rtl={LOCALE_INFO[locale].dir === "rtl"}

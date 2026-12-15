@@ -14,6 +14,11 @@ const LABEL = 112;
 const MAX_ROWS = 12;
 /** Everyday tools used at every job: they stay on the job cards and in Skills, but would crowd the
  *  frameworks out of a top-12 chart, so the timeline skips them. */
+/** Names that are one technology over time: Redux became Redux Toolkit, so they share a row. */
+const ALIASES: Record<string, { key: string; name: string }> = {
+  redux: { key: "redux", name: "Redux (RTK)" },
+  "redux toolkit": { key: "redux", name: "Redux (RTK)" },
+};
 const TOOLS = new Set(["git", "github", "bitbucket", "jira", "clickup", "figma", "postman", "sonarqube", "rest apis", "agile / scrum"]);
 
 const monthsBetween = (a: Date, b: Date) => Math.max(1, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth());
@@ -42,6 +47,8 @@ export function TechTimeline({
   yrs,
   locale,
   rtl,
+  showAll,
+  showLess,
 }: {
   jobs: TechSpan[];
   title: string;
@@ -49,11 +56,15 @@ export function TechTimeline({
   yrs: string;
   locale: string;
   rtl: boolean;
+  /** "Show all ({n})" and "Show fewer" button labels. */
+  showAll: string;
+  showLess: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   const [seen, setSeen] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -83,9 +94,10 @@ export function TechTimeline({
     const s = new Date(j.start);
     const e = j.end ? new Date(j.end) : now;
     [...new Set(j.technologies.map((x) => x.trim()).filter(Boolean))].forEach((t, i) => {
-      const key = t.toLowerCase();
-      if (TOOLS.has(key)) return;
-      const row = byName.get(key) ?? { name: t, months: 0, order: i, spans: [] };
+      const lower = t.toLowerCase();
+      if (TOOLS.has(lower)) return;
+      const key = ALIASES[lower]?.key ?? lower;
+      const row = byName.get(key) ?? { name: ALIASES[lower]?.name ?? t, months: 0, order: i, spans: [] };
       row.order = Math.min(row.order, i);
       row.spans.push({ s, e, company: j.company });
       byName.set(key, row);
@@ -98,11 +110,11 @@ export function TechTimeline({
     })
     // Ties (same months, e.g. everything from one job) follow the order the stack is listed in the CMS,
     // which puts the headline tools (Next.js, Vue) ahead of supporting ones (Azure DevOps, Docker).
-    .sort((a, b) => b.months - a.months || a.order - b.order || a.name.localeCompare(b.name))
-    .slice(0, MAX_ROWS);
+    .sort((a, b) => b.months - a.months || a.order - b.order || a.name.localeCompare(b.name));
   if (rows.length < 3) return null;
+  const visible = all ? rows : rows.slice(0, MAX_ROWS);
 
-  const min = new Date(Math.min(...rows.flatMap((r) => r.spans.map((x) => +x.s))));
+  const min = new Date(Math.min(...visible.flatMap((r) => r.spans.map((x) => +x.s))));
   const domainStart = new Date(min.getFullYear(), 0, 1);
   const label = w < 420 ? 88 : LABEL;
   const plot0 = label + 8;
@@ -113,7 +125,7 @@ export function TechTimeline({
   const ticks = x.ticks(Math.max(2, Math.min(8, Math.floor(plotW / 70))));
   const fmtYear = new Intl.DateTimeFormat(locale, { year: "numeric" });
   const fmtNum = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const h = rows.length * ROW + AXIS;
+  const h = visible.length * ROW + AXIS;
   const labelX = rtl ? w : 0;
 
   return (
@@ -133,7 +145,7 @@ export function TechTimeline({
                 </text>
               </g>
             ))}
-            {rows.map((r, i) => {
+            {visible.map((r, i) => {
               const y = i * ROW;
               const on = hover === i;
               const dim = hover !== null && !on;
@@ -187,7 +199,7 @@ export function TechTimeline({
           </svg>
         )}
         {/* Tooltip: years and where, beside the hovered row. */}
-        {w > 0 && hover !== null && rows[hover] && (
+        {w > 0 && hover !== null && visible[hover] && (
           <div
             role="presentation"
             className="pointer-events-none absolute z-10 max-w-[16rem] rounded-lg border border-line bg-bg/95 px-3 py-2 text-xs shadow-lg backdrop-blur"
@@ -197,13 +209,26 @@ export function TechTimeline({
             }}
           >
             <p className="font-medium text-text">
-              {rows[hover].name} · <span className="tabular-nums">{fmtNum.format(rows[hover].months / 12)}</span> {yrs}
+              {visible[hover].name} · <span className="tabular-nums">{fmtNum.format(visible[hover].months / 12)}</span> {yrs}
             </p>
-            <p className="mt-0.5 text-muted">{[...new Set(rows[hover].spans.flatMap((sp) => sp.company.split(" · ")))].join(", ")}</p>
+            <p className="mt-0.5 text-muted">{[...new Set(visible[hover].spans.flatMap((sp) => sp.company.split(" · ")))].join(", ")}</p>
           </div>
         )}
       </div>
-      {/* Same data as a table for screen readers. */}
+      {rows.length > MAX_ROWS && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => {
+            setHover(null);
+            setAll((v) => !v);
+          }}
+          className="mt-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:underline"
+        >
+          {all ? showLess : showAll.replace("{n}", String(rows.length))}
+        </button>
+      )}
+      {/* Same data as a table for screen readers (every row, not just the visible ones). */}
       {/* Wrapped: a table ignores the 1px width of sr-only and would widen the page on phones. */}
       <div className="sr-only">
       <table>
