@@ -43,7 +43,9 @@ function useInView<T extends Element>() {
  * the suffix ("+") pops when the count lands. Reduced motion shows the final value at once.
  */
 function StatCell({ stat, run, delay, locale }: { stat: GlanceStat; run: boolean; delay: number; locale: string }) {
-  const [n, setN] = useState(0);
+  // Start at the real value so the server HTML (search engines, link previews, screen readers, no-JS)
+  // carries it; the count-up restarts from 0 when it runs, and .stat-wait hides the number until then.
+  const [n, setN] = useState(stat.value);
   const [p, setP] = useState(0);
   useEffect(() => {
     if (!run) return;
