@@ -12,6 +12,9 @@ const ROW = 30;
 const AXIS = 26;
 const LABEL = 112;
 const MAX_ROWS = 12;
+/** Everyday tools used at every job: they stay on the job cards and in Skills, but would crowd the
+ *  frameworks out of a top-12 chart, so the timeline skips them. */
+const TOOLS = new Set(["git", "github", "bitbucket", "jira", "clickup", "figma", "postman", "sonarqube", "rest apis", "agile / scrum"]);
 
 const monthsBetween = (a: Date, b: Date) => Math.max(1, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth());
 
@@ -81,6 +84,7 @@ export function TechTimeline({
     const e = j.end ? new Date(j.end) : now;
     [...new Set(j.technologies.map((x) => x.trim()).filter(Boolean))].forEach((t, i) => {
       const key = t.toLowerCase();
+      if (TOOLS.has(key)) return;
       const row = byName.get(key) ?? { name: t, months: 0, order: i, spans: [] };
       row.order = Math.min(row.order, i);
       row.spans.push({ s, e, company: j.company });
