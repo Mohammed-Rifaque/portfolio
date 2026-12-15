@@ -84,7 +84,7 @@ function Sheet({ r, look }: { r: Resume; look: Look }) {
 
   const head = (
     <header className="rs-head">
-      <h1>{r.name || "Your name"}</h1>
+      <h2 className="rs-name">{r.name || "Your name"}</h2>
       {r.title && <p className="rs-role">{r.title}</p>}
     </header>
   );

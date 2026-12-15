@@ -128,7 +128,7 @@ export default async function ProjectPage({ params }: Props) {
               >
                 {t.visitSite}
                 <Launch aria-hidden="true" className="h-4 w-4" />
-                <span className="sr-only">(opens in a new tab)</span>
+                <span className="sr-only">{t.newTab}</span>
               </a>
             )}
           </div>

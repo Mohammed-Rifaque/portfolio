@@ -5,6 +5,8 @@ import Link from "next/link";
 export default function NotFound() {
   return (
     <main id="main" className="grid min-h-[80dvh] place-items-center px-4">
+      {/* not-found.tsx cannot export metadata; React 19 hoists this <title> into <head>. */}
+      <title>Page not found — Mohammed Rifaque C</title>
       <div className="max-w-md text-center">
         <SearchLocate aria-hidden="true" className="mx-auto h-10 w-10 text-accent" />
         <p className="font-display mt-4 text-6xl font-bold text-accent">404</p>
