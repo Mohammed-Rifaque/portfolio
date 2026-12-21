@@ -4,6 +4,7 @@
     "skills": "Skills",
     "experience": "Experience",
     "work": "Work",
+    "ai": "AI",
     "contact": "Contact"
   },
   "resume": "Resume",
@@ -212,5 +213,89 @@
     "techAll": "Show all ({n})",
     "techLess": "Show fewer",
     "yrs": "yrs"
+  },
+  "heroProof": {
+    "open": "Open to frontend roles",
+    "where": "Chennai · Bengaluru · Remote · Gulf",
+    "years": "years building for the web",
+    "platforms": "Qatar public-sector platforms",
+    "langs": "languages on this site"
+  },
+  "ai": {
+    "kicker": "AI work",
+    "title": "AI interfaces I've built.",
+    "intro": "Chat, voice and avatar front ends that stream in real time, plus the AI tools I use every day.",
+    "wathiq": [
+      "Streaming chat: answers appear word by word as they are generated",
+      "Voice input streamed over WebSocket, with replies spoken back",
+      "Talking video avatar over WebRTC that reconnects on busy kiosk networks",
+      "Arabic-first, right-to-left interface on the web and on kiosks"
+    ],
+    "rifaq": [
+      "Streams answers and runs tools while it works",
+      "Connects to outside services through MCP connectors",
+      "Remembers your preferences between chats",
+      "Works in all seven languages of this site"
+    ],
+    "caseStudy": "Read the case study",
+    "tryIt": "Try Rifaq.ai",
+    "daily": "AI tools I use every day"
+  },
+  "rtlDemo": {
+    "title": "One component, both directions.",
+    "text": "Switch the language and the same card mirrors its layout for Arabic, the way my Qatar projects work.",
+    "toggle": "Switch language",
+    "badge": "Live demo",
+    "note": "Sample screen, not a real booking. Switch the language to see it mirror."
+  },
+  "me": {
+    "title": "Details",
+    "based": "Based in",
+    "education": "Education",
+    "degree": "B.Sc. Computer Science, Thiruvalluvar University, 2018–2021",
+    "phone": "Phone",
+    "email": "Email",
+    "save": "Save my contact",
+    "whatsapp": "WhatsApp",
+    "call": "Call",
+    "scan": "Scan to save my contact",
+    "phone2": "Alternate phone",
+    "hometown": "Home town"
+  },
+  "card": {
+    "open": "Digital card",
+    "kicker": "Digital business card",
+    "title": "My card, on your phone.",
+    "intro": "Tap the card to flip it for a QR code, or save my details straight to your contacts.",
+    "card": "Business card",
+    "showQr": "Show the QR code",
+    "showCard": "Show the card",
+    "hint": "Tap the card to flip it.",
+    "scan": "Point your phone camera here to save my contact.",
+    "saveHint": "Adds me to your phone's contacts",
+    "share": "Share this card",
+    "shareHint": "Send the link to someone else",
+    "resumeHint": "PDF, opens in a new tab",
+    "whatsappHint": "Message me on WhatsApp",
+    "linkedinHint": "Opens LinkedIn in a new tab",
+    "instagramHint": "Opens Instagram in a new tab",
+    "localTime": "Local time",
+    "tz": "in Chennai (IST)",
+    "metaTitle": "Digital business card",
+    "metaDescription": "Mohammed Rifaque's digital business card: scan the QR code or save his contact details to your phone."
+  },
+  "expPage": {
+    "metaTitle": "Experience",
+    "metaDescription": "Mohammed Rifaque's work history: each frontend role, what he built there, and the projects that came out of it.",
+    "kicker": "Experience",
+    "title": "Where I've worked, and what I built there.",
+    "intro": "Five years of frontend work across product companies and agencies. Open a role to see the projects I worked on there.",
+    "years": "Years in frontend",
+    "companies": "Companies",
+    "projects": "Client projects",
+    "projectsAt": "Projects at {company}",
+    "noProjects": "Project details for this role are coming soon.",
+    "seeAll": "See full experience",
+    "cta": "Want the short version? Grab my resume or say hello."
   }
 }

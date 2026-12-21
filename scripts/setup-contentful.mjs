@@ -65,9 +65,13 @@ const contentTypes = [
       longText("tagline", "Tagline"),
       longText("about", "About"),
       text("location", "Location"),
+      text("hometown", "Home town"),
       text("email", "Email"),
       text("linkedin", "LinkedIn URL"),
       text("github", "GitHub URL"),
+      text("phone", "Phone"),
+      text("phone2", "Alternate phone"),
+      text("instagram", "Instagram URL"),
       asset("photo", "Photo", "image"),
       asset("resume", "Resume PDF", "pdfdocument"),
     ],
@@ -89,6 +93,7 @@ const contentTypes = [
       text("period", "Period (e.g. Feb 2025 – Present)"),
       strings("highlights", "Highlights"),
       int("order", "Order (1 = most recent)"),
+      { id: "projects", name: "Projects", type: "Array", items: { type: "Link", linkType: "Entry", validations: [{ linkContentType: ["project"] }] } },
     ],
   },
   {
@@ -152,7 +157,8 @@ delete profile.photoUrl;
 delete profile.resumeUrl;
 await seedType("profile", [profile]);
 await seedType("skillGroup", seed.skillGroups);
-await seedType("experience", seed.experiences);
+// projectSlugs is the app-side view of the "projects" links; links are set in Contentful, not seeded.
+await seedType("experience", seed.experiences.map((x) => { const row = { ...x }; delete row.projectSlugs; return row; }));
 await seedType(
   "project",
   seed.projects.map((p) => {

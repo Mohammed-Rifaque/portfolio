@@ -7,7 +7,7 @@ import { getLanguageSettings, type Profile, type Resume } from "@/lib/content";
 import { getPageLinks } from "@/lib/pages";
 import { LOCALES, ui, type Locale } from "@/lib/i18n";
 
-const sections = ["about", "experience", "work", "skills", "contact"] as const;
+const sections = ["about", "experience", "work", "ai", "skills", "contact"] as const;
 
 /**
  * Shared site header. On the home page the menu jumps to sections; on other pages

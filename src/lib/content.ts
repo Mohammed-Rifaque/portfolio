@@ -13,12 +13,17 @@ export type Profile = {
   tagline: string;
   about: string;
   location: string;
+  hometown: string;
   projectsShipped: number;
   /** Home-page design chosen in Contentful ("editorial" by default). */
   design: string;
   email: string;
   linkedin: string;
   github: string;
+  /** Shown on the site with call and WhatsApp links. Empty = hidden. */
+  phone: string;
+  phone2: string;
+  instagram: string;
   photoUrl: string;
   resumeUrl: string;
   /** Google Tag Manager container ID, managed in Contentful. Empty = no tracking. */
@@ -42,6 +47,8 @@ export type Experience = {
   parentCompany: string;
   /** Logo of the parent company, shown on the "Part of ..." chip (optional). */
   parentLogoUrl: string;
+  /** Slugs of the projects done in this job, in the order set in Contentful (unpublished ones are left out). */
+  projectSlugs: string[];
 };
 export type Project = {
   title: string;
@@ -224,11 +231,15 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
       tagline: str(p.tagline),
       about: str(p.about),
       location: str(p.location),
+      hometown: str(p.hometown),
       projectsShipped: typeof p.projectsShipped === "number" ? p.projectsShipped : 0,
       design: str(p.design) || "editorial",
       email: str(p.email),
       linkedin: str(p.linkedin),
       github: str(p.github),
+      phone: str(p.phone),
+      phone2: str(p.phone2),
+      instagram: str(p.instagram),
       photoUrl: assetUrl(p.photo),
       resumeUrl: assetUrl(p.resume),
       gtmId: /^GTM-[A-Z0-9]{4,12}$/.test(str(p.gtmId)) ? str(p.gtmId) : "",
@@ -268,6 +279,9 @@ async function fetchContent(locale: Locale, withPreview: boolean): Promise<Portf
           logoUrl: assetUrl(x.logo),
           parentCompany: str(x.parentCompany),
           parentLogoUrl: assetUrl(x.parentLogo),
+          projectSlugs: Array.isArray(x.projects)
+            ? x.projects.map((p: unknown) => str((p as { fields?: { slug?: unknown } })?.fields?.slug)).filter(Boolean)
+            : [],
         };
       })
       .sort(byOrder),

@@ -11,7 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [{ projects }, pages] = await Promise.all([getContent("en", false), getPageLinks("en", false)]);
   const now = new Date();
   const alt = (path: string) => ({ languages: Object.fromEntries(LOCALES.map((l) => [l, `${SITE_URL}/${l}${path}`])) });
-  const paths = ["", ...pages.map((p) => `/${p.slug}`), ...projects.filter((p) => p.slug).map((p) => `/projects/${p.slug}`)];
+  const paths = ["", "/experience", "/card", ...pages.map((p) => `/${p.slug}`), ...projects.filter((p) => p.slug).map((p) => `/projects/${p.slug}`)];
   const extra = ["/resume-builder", "/legal/privacy", "/legal/terms"].map((path) => ({
     url: `${SITE_URL}${path}`,
     lastModified: now,

@@ -41,7 +41,7 @@ function apply(c: PortfolioContent, map: Map<string, string>): PortfolioContent 
   const tr = (s: string) => (s && map.get(s)) || s;
   return {
     ...c,
-    profile: { ...c.profile, name: tr(c.profile.name), title: tr(c.profile.title), tagline: tr(c.profile.tagline), about: tr(c.profile.about), location: tr(c.profile.location) },
+    profile: { ...c.profile, name: tr(c.profile.name), title: tr(c.profile.title), tagline: tr(c.profile.tagline), about: tr(c.profile.about), location: tr(c.profile.location), hometown: tr(c.profile.hometown) },
     skillGroups: c.skillGroups.map((g) => ({ ...g, name: tr(g.name) })),
     experiences: c.experiences.map((e) => ({
       ...e,

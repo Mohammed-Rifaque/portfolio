@@ -18,6 +18,10 @@
     "email": "cmohammedrifaque22@gmail.com",
     "linkedin": "https://www.linkedin.com/in/rifaque",
     "github": "",
+    "hometown": "Ambur, Tamil Nadu",
+    "phone": "+91 88701 20884",
+    "phone2": "+91 88481 20884",
+    "instagram": "https://www.instagram.com/mohammed.rifaque/",
     "photoUrl": "",
     "resumeUrl": ""
   },
@@ -129,7 +133,8 @@
         "Built accounts, personal collections, games and object comparison for the Qatar Museums Digital Collection in Nuxt 3, Vue 3 and Pinia.",
         "Led frontend for the Supreme Committee's event Data Collection System: drag-and-drop form builder, approval workflows, dashboards and permission-based access."
       ],
-      "order": 1
+      "order": 1,
+      "projectSlugs": []
     },
     {
       "role": "Software Engineer",
@@ -141,7 +146,8 @@
         "Shrank production bundle size by 35% and cut unnecessary re-renders by 40%.",
         "Built D3.js and Chart.js dashboards backed by Redux and Zustand stores for high-frequency data."
       ],
-      "order": 2
+      "order": 2,
+      "projectSlugs": []
     },
     {
       "role": "Software Engineer",
@@ -153,7 +159,8 @@
         "Centralized state with Redux, cutting duplicate code patterns by 30%.",
         "Audited and fixed UI to meet WCAG accessibility standards."
       ],
-      "order": 3
+      "order": 3,
+      "projectSlugs": []
     }
   ],
   "projects": [

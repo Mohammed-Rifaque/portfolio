@@ -1707,3 +1707,37 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
   [data-tilt] { transform: none; }
   [data-tilt]::after { display: none; }
 }
+
+/* RTL demo card: a short fade/slide each time the language flips (none with reduced motion). */
+@keyframes rtl-demo-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.rtl-demo-in { animation: rtl-demo-in 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .rtl-demo-in { animation: none; }
+}
+
+/* Flip business card (/card): front and back faces turn in 3D; reduced motion cross-fades instead. */
+.flip-card { perspective: 1400px; }
+.flip-inner { transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.flip-card[data-flipped="true"] .flip-inner { transform: rotateY(180deg); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+.card-face-front {
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--color-accent) 22%, transparent), transparent 60%),
+    radial-gradient(90% 80% at 100% 100%, color-mix(in oklab, var(--color-accent) 12%, transparent), transparent 55%),
+    var(--color-surface);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.6);
+}
+.card-face-back { background: var(--color-surface); box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.6); }
+.flip-card:hover .flip-inner { transform: rotateY(-6deg) rotateX(3deg); }
+.flip-card[data-flipped="true"]:hover .flip-inner { transform: rotateY(174deg) rotateX(3deg); }
+@media (prefers-reduced-motion: reduce) {
+  .flip-inner, .flip-card:hover .flip-inner, .flip-card[data-flipped="true"] .flip-inner, .flip-card[data-flipped="true"]:hover .flip-inner { transform: none; transition: none; }
+  .flip-face { transition: opacity 0.2s; }
+  .flip-back { transform: none; opacity: 0; }
+  .flip-card[data-flipped="true"] .card-face-front { opacity: 0; }
+  .flip-card[data-flipped="true"] .flip-back { opacity: 1; }
+}

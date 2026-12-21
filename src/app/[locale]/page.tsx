@@ -11,7 +11,9 @@ import { formatDuration, formatMonth, isLocale, LOCALE_INFO, LOCALES, ui } from 
 import { RevealObserver } from "@/components/RevealObserver";
 import { TiltCards } from "@/components/TiltCards";
 import { BackToTop } from "@/components/BackToTop";
-import { ArrowIcon, GitHubIcon, LinkedInIcon, MailIcon, ResumeIcon } from "@/components/icons";
+import { ArrowIcon, GitHubIcon, InstagramIcon, LinkedInIcon, MailIcon, PhoneIcon, ResumeIcon, WhatsAppIcon } from "@/components/icons";
+import { RtlDemo } from "@/components/RtlDemo";
+import { contactQrSvg, instagramHandle, phoneDigits as toDigits, vcards } from "@/lib/vcard";
 import { AskAssistant } from "@/components/AskAssistant";
 import { HeroScene, SceneExploreButton } from "@/components/HeroScene";
 import { ResumeOpenLink } from "@/components/ResumeViewer";
@@ -101,6 +103,21 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const techCount = new Set(
     [...experiences.flatMap((x) => x.technologies), ...skillGroups.flatMap((g) => g.skills)].map((n) => brandOf(n) ?? n.trim().toLowerCase()),
   ).size;
+  // Hero proof line: public-sector platforms are the Qatar client projects in the CMS.
+  // Counted from the English entries, since client names are translated in other languages.
+  const enProjects = locale === "en" ? projects : (await getContent("en")).projects;
+  const qatarPlatforms = new Set(enProjects.map((p) => p.client).filter((c) => /qatar/i.test(c))).size;
+  // Phone links and contact card, all from the CMS profile (see lib/vcard.ts).
+  const phoneDigits = toDigits(profile.phone);
+  const phone2Digits = toDigits(profile.phone2);
+  const igHandle = instagramHandle(profile.instagram);
+  const aiTools = skillGroups.find((g) => /\bai\b/i.test(g.name))?.skills ?? [];
+  const aiProjects = [
+    { p: projects.find((x) => /w[aā]th[iī]q/i.test(x.title) || x.slug.includes("wathiq")), points: t.ai.wathiq },
+    { p: projects.find((x) => /rifaq/i.test(x.title)), points: t.ai.rifaq, tryIt: true },
+  ].filter((x) => x.p);
+  const vcardHref = vcards(profile).href;
+  const vcardQr = await contactQrSvg(profile);
 
   return (
     <>
@@ -133,7 +150,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 image: profile.photoUrl || undefined,
                 address: profile.location ? { "@type": "PostalAddress", addressLocality: profile.location } : undefined,
                 ...(now ? { worksFor: { "@type": "Organization", name: now.company } } : {}),
-                sameAs: [profile.linkedin, profile.github].filter(Boolean),
+                ...(phoneDigits ? { telephone: phoneDigits } : {}),
+                sameAs: [profile.linkedin, profile.github, profile.instagram].filter(Boolean),
                 knowsAbout: skillGroups.flatMap((g) => g.skills),
                 knowsLanguage: ["en", "ar"],
               },
@@ -157,6 +175,12 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             <HeroScene labels={t.scene} />
           </div>
           <div className="min-w-0">
+            <p className="hero-in mb-5 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl sm:rounded-full border border-accent/40 bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
+              <span className="pulse-dot h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              {t.heroProof.open}
+              <span aria-hidden="true">·</span>
+              <span className="font-normal text-text/80">{t.heroProof.where}</span>
+            </p>
             <p className="hero-in flex gap-3 text-sm leading-relaxed text-muted">
               <span className="pulse-dot mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
               <span className="min-w-0">
@@ -256,6 +280,19 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                 <ShareButton title={`${profile.name} — ${profile.title}`} label={t.share} copied={t.copied} iconOnly />
               </div>
             </div>
+            {/* Proof first: the three numbers a recruiter looks for, all derived from the CMS. */}
+            <dl style={{ "--d": "520ms" } as React.CSSProperties} className="hero-in mt-10 grid max-w-xl grid-cols-3 divide-x divide-line border-y border-line rtl:divide-x-reverse">
+              {[
+                { v: `${careerYears}+`, l: t.heroProof.years },
+                ...(qatarPlatforms ? [{ v: String(qatarPlatforms), l: t.heroProof.platforms }] : []),
+                { v: String(LOCALES.length), l: t.heroProof.langs },
+              ].map((x) => (
+                <div key={x.l} className="flex flex-col-reverse justify-end gap-1 px-3 py-4 first:ps-0 sm:px-5">
+                  <dt className="text-xs leading-snug text-muted">{x.l}</dt>
+                  <dd className="font-display text-2xl font-medium tabular-nums sm:text-3xl">{x.v}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
           </div>
         </section>
@@ -316,6 +353,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             ))}
           </ul>
         </section>
+        <div data-reveal className="pb-6">
+          <RtlDemo title={t.rtlDemo.title} text={t.rtlDemo.text} toggle={t.rtlDemo.toggle} badge={t.rtlDemo.badge} note={t.rtlDemo.note} />
+        </div>
 
         <Section id="about" n={1} {...t.about}>
           <div className="grid gap-8 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start lg:grid-cols-[minmax(0,1fr)_14rem]">
@@ -353,6 +393,93 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             ];
             return <CodeBio name="rifaque" file="rifaque.ts" comment="about me, in TypeScript" fields={fields} />;
           })()}
+          <div data-reveal className="mt-10 grid gap-6 rounded-2xl border border-line p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_9.5rem] md:items-start">
+          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <p className="font-display text-lg sm:col-span-2">{t.me.title}</p>
+            {profile.location && (
+              <div>
+                <dt className="text-xs text-muted">{t.me.based}</dt>
+                <dd className="mt-1">{profile.location}</dd>
+              </div>
+            )}
+            {profile.hometown && (
+              <div>
+                <dt className="text-xs text-muted">{t.me.hometown}</dt>
+                <dd className="mt-1">{profile.hometown}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-xs text-muted">{t.me.education}</dt>
+              <dd className="mt-1">{t.me.degree}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t.me.email}</dt>
+              <dd className="mt-1 break-all" dir="ltr">
+                <a href={`mailto:${profile.email}`} data-track="contact_click" data-track-method="email_about" className="link-underline">
+                  {profile.email}
+                </a>
+              </dd>
+            </div>
+            {phoneDigits && (
+              <div>
+                <dt className="text-xs text-muted">{t.me.phone}</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <a href={`tel:${phoneDigits}`} dir="ltr" data-track="contact_click" data-track-method="phone_about" className="link-underline">
+                    {profile.phone}
+                  </a>
+                  <a href={`https://wa.me/${phoneDigits.replace("+", "")}`} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="whatsapp_about" className="text-sm text-accent link-underline">
+                    {t.me.whatsapp}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {phone2Digits && (
+              <div>
+                <dt className="text-xs text-muted">{t.me.phone2}</dt>
+                <dd className="mt-1">
+                  <a href={`tel:${phone2Digits}`} dir="ltr" data-track="contact_click" data-track-method="phone2_about" className="link-underline">
+                    {profile.phone2}
+                  </a>
+                </dd>
+              </div>
+            )}
+            {profile.instagram && (
+              <div>
+                <dt className="text-xs text-muted">Instagram</dt>
+                <dd className="mt-1">
+                  <a href={profile.instagram} target="_blank" rel="noreferrer" dir="ltr" data-track="contact_click" data-track-method="instagram_about" className="link-underline inline-flex items-center gap-1.5">
+                    <InstagramIcon />@{igHandle || "instagram"}
+                  </a>
+                </dd>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              <a
+                href={vcardHref}
+                download="Mohammed_Rifaque.vcf"
+                data-track="contact_click"
+                data-track-method="vcard"
+                className="btn btn-outline btn-sm"
+              >
+                <PhoneIcon />
+                {t.me.save}
+              </a>
+              <Link href={`/${locale}/card`} data-track="cta_click" data-track-label="digital_card" className="btn btn-outline btn-sm group">
+                {t.card.open}
+                <ArrowIcon />
+              </Link>
+            </div>
+          </dl>
+          <figure className="w-36 justify-self-start md:w-full">
+            <div
+              role="img"
+              aria-label={t.me.scan}
+              className="overflow-hidden rounded-lg bg-white p-1 [&>svg]:h-auto [&>svg]:w-full"
+              dangerouslySetInnerHTML={{ __html: vcardQr }}
+            />
+            <figcaption className="mt-2 text-xs leading-snug text-muted">{t.me.scan}</figcaption>
+          </figure>
+          </div>
           <CareerGlance
             title={t.glance.title}
             locale={LOCALE_INFO[locale].intl}
@@ -450,6 +577,10 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               );
             })}
           </ol>
+          <Link href={`/${locale}/experience`} data-track="cta_click" data-track-label="full_experience" className="btn btn-outline group mt-8">
+            {t.expPage.seeAll}
+            <ArrowIcon />
+          </Link>
         </Section>
 
         <Section id="work" n={3} {...t.work}>
@@ -528,7 +659,53 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           </div>
         </Section>
 
-        <Section id="skills" n={4} {...t.skills}>
+        <Section id="ai" n={4} kicker={t.ai.kicker} title={t.ai.title}>
+          <p data-reveal className="max-w-2xl text-lg leading-relaxed text-muted">{t.ai.intro}</p>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {aiProjects.map(({ p, points, tryIt }) => (
+              <article key={p!.slug} data-reveal data-tilt="2.5" className="flex flex-col rounded-2xl border border-line bg-surface p-5 sm:p-6">
+                <p className="text-xs text-muted">{p!.client}</p>
+                <h3 className="font-display mt-1 text-2xl font-medium">{p!.title}</h3>
+                <ul className="mt-4 flex-1 space-y-2.5 text-sm leading-relaxed text-muted">
+                  {points.map((pt) => (
+                    <li key={pt} className="flex gap-2.5">
+                      <span aria-hidden="true" className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                      {pt}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Link href={`/${locale}/projects/${p!.slug}`} data-track="cta_click" data-track-label={`ai_case_${p!.slug}`} className="btn btn-outline btn-sm group">
+                    {t.ai.caseStudy}
+                    <ArrowIcon />
+                  </Link>
+                  {tryIt && (
+                    // eslint-disable-next-line @next/next/no-html-link-for-pages -- the AI app has its own layout
+                    <a href="/ai" data-track="cta_click" data-track-label="ai_try" className="btn btn-sm group">
+                      {t.ai.tryIt}
+                      <ArrowIcon />
+                    </a>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          {aiTools.length > 0 && (
+            <div data-reveal className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+              <span>{t.ai.daily}:</span>
+              <ul className="flex flex-wrap gap-1.5" dir="ltr">
+                {aiTools.map((x) => (
+                  <li key={x} className="inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-text">
+                    <TechIcon name={x} />
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Section>
+
+        <Section id="skills" n={5} {...t.skills}>
           <div className="grid gap-x-10 sm:grid-cols-2">
             {skillGroups.map((g) => (
               <div key={g.name} data-reveal className="border-t border-line py-5">
@@ -561,15 +738,31 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
           />
         </Section>
 
-        <Section id="contact" n={5} kicker={t.contact.kicker} title={t.contact.title}>
+        <Section id="contact" n={6} kicker={t.contact.kicker} title={t.contact.title}>
           <p data-reveal className="max-w-xl text-lg leading-relaxed text-muted">{t.contact.text}</p>
-          <div data-reveal className="mt-8 grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <a href={`mailto:${profile.email}`} data-track="contact_click" data-tilt="6" data-track-method="email" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent min-w-0">
+          <div data-reveal className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <a href={`mailto:${profile.email}`} data-track="contact_click" data-tilt="6" data-track-method="email" className="contact-card sm:col-span-2 lg:col-span-3 flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent min-w-0">
               <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
                 <MailIcon />
               </span>
               <span className="min-w-0 break-all text-[0.9375rem]" dir="ltr">{profile.email}</span>
             </a>
+            {phoneDigits && (
+              <a href={`tel:${phoneDigits}`} data-track="contact_click" data-tilt="6" data-track-method="phone" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+                <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                  <PhoneIcon />
+                </span>
+                <span className="whitespace-nowrap text-[0.9375rem]" dir="ltr">{profile.phone}</span>
+              </a>
+            )}
+            {phoneDigits && (
+              <a href={`https://wa.me/${phoneDigits.replace("+", "")}`} target="_blank" rel="noreferrer" data-track="contact_click" data-tilt="6" data-track-method="whatsapp" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+                <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                  <WhatsAppIcon />
+                </span>
+                {t.me.whatsapp}
+              </a>
+            )}
             {profile.linkedin && (
               <a href={profile.linkedin} target="_blank" rel="noreferrer" data-track="contact_click" data-tilt="6" data-track-method="linkedin" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
                 <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
@@ -584,6 +777,14 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   <GitHubIcon />
                 </span>
                 GitHub
+              </a>
+            )}
+            {profile.instagram && (
+              <a href={profile.instagram} target="_blank" rel="noreferrer" data-track="contact_click" data-tilt="6" data-track-method="instagram" className="contact-card flex min-h-16 items-center gap-4 rounded-2xl border border-line bg-surface p-4 font-medium transition-colors hover:border-accent hover:text-accent">
+                <span className="contact-icon grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                  <InstagramIcon />
+                </span>
+                Instagram
               </a>
             )}
           </div>
