@@ -29,6 +29,7 @@ import { ContactForm } from "@/components/ContactForm";
 import { Button } from "@/components/ui/button";
 import { CareerGlance } from "@/components/CareerGlance";
 import { TechTimeline } from "@/components/TechTimeline";
+import { TechOrbit } from "@/components/TechOrbit";
 import { ClassicHome } from "@/components/designs/ClassicHome";
 import type { Locale } from "@/lib/i18n";
 import { getForm } from "@/lib/forms";
@@ -99,6 +100,11 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
   const now = experiences.find((x) => !x.endDate && x.startDate);
   // Stats for the "career at a glance" block, all derived from the CMS entries.
   const firstStart = experiences.map((x) => x.startDate).filter(Boolean).sort()[0];
+  // Headline skills that circle the About photo, in this order when listed in the CMS.
+  const allSkills = [...new Set(skillGroups.flatMap((g) => g.skills))];
+  const orbitStack = ["react", "next", "typescript", "vue", "tailwind", "redux"]
+    .map((k) => allSkills.find((x) => x.toLowerCase().startsWith(k)))
+    .filter((x): x is string => Boolean(x));
   const careerYears = firstStart ? Math.floor((new Date().getTime() - new Date(firstStart).getTime()) / (365.25 * 864e5)) : 0;
   const techCount = new Set(
     [...experiences.flatMap((x) => x.technologies), ...skillGroups.flatMap((g) => g.skills)].map((n) => brandOf(n) ?? n.trim().toLowerCase()),
@@ -358,11 +364,12 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </div>
 
         <Section id="about" n={1} {...t.about}>
-          <div className="grid gap-8 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start lg:grid-cols-[minmax(0,1fr)_14rem]">
+          <div className="grid gap-8 max-sm:overflow-x-clip max-sm:py-2 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start lg:grid-cols-[minmax(0,1fr)_14rem]">
             <p data-reveal className="max-w-2xl text-lg leading-relaxed text-muted sm:text-xl sm:leading-relaxed">
               {profile.about}
             </p>
-            <figure data-reveal className="photo-wipe w-40 sm:order-last sm:w-full">
+            <TechOrbit className="mx-auto w-40 sm:order-last sm:mx-0 sm:w-full" names={orbitStack}>
+            <figure data-reveal className="photo-wipe">
               <div className="relative aspect-[4/5] overflow-hidden rounded-sm bg-surface">
                 {profile.photoUrl ? (
                   <ShimmerImage src={profile.photoUrl} alt={profile.name} fill sizes="(min-width: 1024px) 224px, 192px" className="object-cover" />
@@ -372,6 +379,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
               </div>
               <figcaption className="mt-2 text-xs text-muted">{profile.name}</figcaption>
             </figure>
+            </TechOrbit>
           </div>
           {(() => {
             // Profile as code: everything here comes from the CMS.

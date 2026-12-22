@@ -59,6 +59,15 @@ function Block({ lines }: { lines: string[] }) {
   return <p className="mt-3">{lines.join(" ")}</p>;
 }
 
+/** "https://www.example.com/x" → "example.com", for the 3D browser frame's address bar ("" if there's no valid link). */
+function hostOf(url: string) {
+  try {
+    return url ? new URL(url).hostname.replace(/^www\./, "") : "";
+  } catch {
+    return "";
+  }
+}
+
 export default async function ProjectPage({ params }: Props) {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
@@ -139,7 +148,7 @@ export default async function ProjectPage({ params }: Props) {
             <h2 id="gallery-h" className="sr-only">
               {t.gallery}
             </h2>
-            <ProjectGallery images={p.images} title={p.title} labels={t.gal} />
+            <ProjectGallery images={p.images} title={p.title} labels={t.gal} device={hostOf(p.url)} />
           </section>
         )}
 

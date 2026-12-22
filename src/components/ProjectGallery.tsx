@@ -5,13 +5,30 @@ import { ShimmerImage } from "@/components/ShimmerImage";
 import { useEffect, useRef, useState } from "react";
 import { Lightbox, type LightboxHandle, type LightboxLabels } from "@/components/Lightbox";
 import { Watermark } from "@/components/Watermark";
+import { DeviceTilt } from "@/components/DeviceTilt";
+
+/** The 3D browser frame when `device` is set, otherwise nothing around the image. */
+function Frame({ device, children }: { device?: string; children: React.ReactNode }) {
+  return device === undefined ? <>{children}</> : <DeviceTilt host={device || undefined}>{children}</DeviceTilt>;
+}
 
 /**
  * Project screenshots as a carousel: large image with arrows, auto-advance every 5s
  * (paused on hover/focus, off for reduced motion), a thumbnail strip, and click-to-zoom
  * into the full-screen viewer. Keyboard: ←/→ on the carousel, Enter on the image.
  */
-export function ProjectGallery({ images, title, labels }: { images: string[]; title: string; labels: LightboxLabels & { open: string } }) {
+export function ProjectGallery({
+  images,
+  title,
+  labels,
+  device,
+}: {
+  images: string[];
+  title: string;
+  labels: LightboxLabels & { open: string };
+  /** Show the main image in a 3D browser frame; the value is the domain for its address bar ("" for none). */
+  device?: string;
+}) {
   const box = useRef<LightboxHandle>(null);
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -43,7 +60,8 @@ export function ProjectGallery({ images, title, labels }: { images: string[]; ti
         if (e.key === "ArrowLeft") go(rtl ? 1 : -1);
       }}
     >
-      <div className="group relative aspect-[1420/650] overflow-hidden rounded-2xl border border-line bg-surface">
+      <Frame device={device}>
+      <div className={`group relative aspect-[1420/650] overflow-hidden bg-surface ${device === undefined ? "rounded-2xl border border-line" : "rounded-lg"}`}>
         {images.map((src, n) => (
           <ShimmerImage
             key={src}
@@ -90,6 +108,7 @@ export function ProjectGallery({ images, title, labels }: { images: string[]; ti
           </>
         )}
       </div>
+      </Frame>
 
       {many && (
         <ul className="mt-3 flex gap-2 overflow-x-auto pb-1">

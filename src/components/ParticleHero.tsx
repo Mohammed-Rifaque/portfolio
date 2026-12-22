@@ -74,7 +74,7 @@ void main(){
   clip.x /= uAspect;
   vec2 d = clip - uPointer;
   d.x *= uAspect;
-  float push = smoothstep(0.28, 0.0, length(d)) * 0.06;
+  float push = smoothstep(0.34, 0.0, length(d)) * 0.11;
   clip += normalize(d + 1e-5) * push * vec2(1.0 / uAspect, 1.0);
   gl_Position = vec4(clip, 0.0, 1.0);
   float back = smoothstep(-1.0, 0.6, -p.z);  // far sides fade (globe, molecule)
