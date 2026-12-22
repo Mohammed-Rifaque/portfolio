@@ -1,4 +1,3 @@
-import { CarbonIcon } from "@/components/CarbonIcon";
 import { TechIcon, brandOf } from "@/components/TechIcon";
 import Image from "next/image";
 import { Fragment } from "react";
@@ -30,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { CareerGlance } from "@/components/CareerGlance";
 import { TechTimeline } from "@/components/TechTimeline";
 import { TechOrbit } from "@/components/TechOrbit";
+import { SkillClusters } from "@/components/SkillClusters";
 import { FlipMedia } from "@/components/FlipMedia";
 import { ClassicHome } from "@/components/designs/ClassicHome";
 import type { Locale } from "@/lib/i18n";
@@ -776,26 +776,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </Section>
 
         <Section id="skills" n={5} {...t.skills}>
-          <div className="grid gap-x-10 sm:grid-cols-2">
-            {skillGroups.map((g) => (
-              <div key={g.name} data-reveal className="border-t border-line py-5">
-                <h3 className="flex items-center gap-2 text-sm font-medium">
-                  <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-md bg-accent-soft text-accent">
-                    <CarbonIcon name={g.icon} />
-                  </span>
-                  {g.name}
-                </h3>
-                <ul className="mt-3 flex flex-wrap gap-1.5" dir="ltr">
-                  {g.skills.map((sk, i) => (
-                    <li key={sk} style={{ "--i": i } as React.CSSProperties} className="chip-in inline-flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-muted transition-colors hover:border-accent hover:text-text">
-                      <TechIcon name={sk} />
-                      {sk}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <SkillClusters groups={skillGroups} now={now?.technologies ?? []} labels={t.clusters} />
           <TechTimeline
             title={t.glance.techTitle}
             hint={t.glance.techHint}

@@ -115,6 +115,8 @@ li {
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 5rem;
+  /* Decorative 3D pieces (tech orbit, cluster board) may poke past the edge; never scroll sideways for them. */
+  overflow-x: clip;
 }
 
 body {
@@ -1969,3 +1971,202 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
     display: none;
   }
 }
+
+/* ── Skill clusters: 3D circuit board of skill groups (SkillClusters.tsx) ─────────────────── */
+.sc-stage {
+  --sc-ink: color-mix(in oklab, var(--accent) 70%, var(--text));
+  --sc-plate: color-mix(in oklab, var(--surface) 88%, var(--accent));
+  --sc-chip: color-mix(in oklab, var(--surface) 94%, var(--accent));
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background:
+    radial-gradient(ellipse at 50% 45%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 65%),
+    radial-gradient(circle, color-mix(in oklab, var(--text) 14%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    var(--surface);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  outline: none;
+}
+.sc-stage:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.sc-stage:active { cursor: grabbing; }
+.sc-fit {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  perspective: 1500px;
+  perspective-origin: 50% 50%;
+}
+.sc-board {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  transition: transform 1.1s cubic-bezier(.2, .7, .2, 1);
+}
+.sc-stage:active .sc-board { transition-duration: 0s; }
+.sc-traces { position: absolute; inset: 0; overflow: visible; }
+.sc-trace {
+  fill: none;
+  stroke: color-mix(in oklab, var(--accent) 45%, transparent);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.sc-pulse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 18 400;
+  filter: drop-shadow(0 0 4px var(--accent));
+  animation: sc-flow 2.8s linear infinite;
+}
+@keyframes sc-flow { from { stroke-dashoffset: 418; } to { stroke-dashoffset: 0; } }
+.sc-plate {
+  position: absolute;
+  transform-style: preserve-3d;
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--line));
+  border-radius: 14px;
+  background:
+    linear-gradient(color-mix(in oklab, var(--accent) 10%, transparent) 1px, transparent 1px) 0 0 / 100% 14px,
+    var(--sc-plate);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--surface) 60%, transparent) inset, 0 18px 40px -18px color-mix(in oklab, var(--accent) 55%, transparent);
+  transition: opacity .5s, box-shadow .5s, border-color .5s;
+}
+.sc-plate.is-lit {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset, 0 0 42px -6px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.sc-plate.is-dim { opacity: .38; }
+.sc-plate-label {
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
+  font: 600 9px/1 var(--font-mono, ui-monospace), monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--sc-ink);
+  white-space: nowrap;
+}
+.sc-chips {
+  position: absolute;
+  inset: 14px 14px 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  transform-style: preserve-3d;
+}
+.sc-chip {
+  --h: 14px;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.2, .7, .2, 1);
+}
+.sc-chip-top {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--line));
+  border-radius: 8px;
+  background: var(--sc-chip);
+  transform: translateZ(var(--h));
+  transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s, border-color .35s;
+}
+.sc-chip-side {
+  position: absolute;
+  background: color-mix(in oklab, var(--accent) 42%, var(--surface));
+  border-radius: 2px;
+}
+.sc-chip-s { left: 2px; right: 2px; bottom: 0; height: var(--h); transform-origin: bottom; transform: rotateX(-90deg); }
+.sc-chip-e { top: 2px; bottom: 2px; right: 0; width: var(--h); transform-origin: right; transform: rotateY(90deg); background: color-mix(in oklab, var(--accent) 60%, var(--surface)); }
+.sc-chip.is-hot { --h: 26px; }
+.sc-chip.is-hot .sc-chip-top {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 22px var(--accent);
+}
+.sc-plate.is-lit .sc-chip { --h: 20px; }
+.sc-ring,
+.sc-legend-ring {
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+}
+.sc-ring {
+  position: absolute;
+  inset: -7px;
+  pointer-events: none;
+  animation: sc-ring 2.2s cubic-bezier(.2, .7, .2, 1) infinite;
+  animation-delay: calc(var(--j, 0) * -.35s);
+}
+@keyframes sc-ring {
+  0% { transform: scale(.75); opacity: .9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+.sc-hud { position: absolute; left: 1rem; top: .9rem; right: 12rem; pointer-events: none; }
+.sc-caption {
+  display: inline-block;
+  padding: .35rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  background: color-mix(in oklab, var(--surface) 82%, transparent);
+  backdrop-filter: blur(8px);
+  font: 500 .72rem/1.3 var(--font-mono, ui-monospace), monospace;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.sc-controls { position: absolute; right: .9rem; top: .9rem; display: flex; gap: .4rem; }
+.sc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .4rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: .78rem;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color .2s, color .2s;
+}
+.sc-btn:hover, .sc-btn:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.sc-dot { width: .5rem; height: .5rem; border-radius: 999px; background: var(--accent); }
+.sc-dot.is-on { animation: sc-blink 1s steps(2) infinite; }
+@keyframes sc-blink { 50% { opacity: .2; } }
+.sc-legend {
+  position: absolute;
+  left: 1rem;
+  bottom: .8rem;
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font: .68rem/1 var(--font-mono, ui-monospace), monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+}
+.sc-legend-ring { display: inline-block; width: .8rem; height: .8rem; animation: sc-ring 2.2s infinite; }
+.sc-now-dot {
+  width: .4rem;
+  height: .4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 60%, transparent);
+  animation: sc-now 2.2s infinite;
+}
+@keyframes sc-now { 70% { box-shadow: 0 0 0 5px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (max-width: 640px) {
+  .sc-hud { right: 1rem; top: 3.4rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-board, .sc-chip, .sc-chip-top { transition: none; }
+  .sc-pulse, .sc-ring, .sc-legend-ring, .sc-now-dot, .sc-dot.is-on { animation: none; }
+  .sc-pulse { display: none; }
+}
+/* Tracking and capitals suit Latin only; Arabic, Urdu and Indic scripts must stay joined. */
+:root:not([lang="en"]) :is(.sc-legend, .sc-caption, .sc-plate-label) { letter-spacing: 0; text-transform: none; font-family: var(--ff-body); }

@@ -301,5 +301,15 @@
   "flip": {
     "open": "What I built",
     "close": "Screenshots"
+  },
+  "clusters": {
+    "cluster": "Cluster",
+    "skills": "{n} skills",
+    "inUse": "{n} in use now",
+    "legendNow": "In use at my current job",
+    "drag": "Drag to rotate",
+    "tour": "Take the tour",
+    "stop": "Stop tour",
+    "reset": "Reset view"
   }
 }
