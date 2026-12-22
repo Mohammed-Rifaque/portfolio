@@ -13,7 +13,7 @@
     "name": "Mohammed Rifaque",
     "title": "Frontend Developer | React Developer",
     "tagline": "I build fast, responsive web applications with JavaScript, TypeScript, React, Next.js and Vue.",
-    "about": "I'm a Frontend Developer with 5+ years of experience building web applications with JavaScript, TypeScript, React.js, Next.js, Redux and Vue.js (Nuxt). At Appstation I lead frontend work on bilingual websites, AI assistant interfaces and enterprise workflow tools for Qatar Foundation, the National Archives of Qatar, Qatar Museums and the Supreme Committee. I focus on reusable components, performance and clean, maintainable code.",
+    "about": "I'm a Frontend Developer with 5+ years of experience building web applications with JavaScript, TypeScript, React.js, Next.js, Redux and Vue.js (Nuxt). At Appstation I build the frontend for bilingual websites, AI assistant interfaces and enterprise workflow tools for Qatar Foundation, the National Archives of Qatar, Qatar Museums and the Supreme Committee. I focus on reusable components, performance and clean, maintainable code.",
     "location": "Chennai, India",
     "email": "cmohammedrifaque22@gmail.com",
     "linkedin": "https://www.linkedin.com/in/rifaque",
@@ -127,11 +127,11 @@
       "location": "Trivandrum, India",
       "period": "Feb 2025 – Present",
       "highlights": [
-        "Lead frontend development of Education City's (Qatar Foundation) bilingual website using Next.js, React and Contentful.",
+        "Build frontend features for Education City's (Qatar Foundation) bilingual website using Next.js, React and Contentful.",
         "Built Education City's CMS component library, search and filtering, authentication and payment flows, analytics and SEO, and its Azure DevOps CI/CD pipelines.",
         "Built the National Archives of Qatar AI assistant for web and kiosk: streaming chat, real-time voice over WebSocket, and a WebRTC talking avatar.",
         "Built accounts, personal collections, games and object comparison for the Qatar Museums Digital Collection in Nuxt 3, Vue 3 and Pinia.",
-        "Led frontend for the Supreme Committee's event Data Collection System: drag-and-drop form builder, approval workflows, dashboards and permission-based access."
+        "Built frontend features for the Supreme Committee's event Data Collection System: drag-and-drop form builder, approval workflows, dashboards and permission-based access."
       ],
       "order": 1,
       "projectSlugs": []
@@ -209,7 +209,7 @@
     {
       "title": "National Events Calendar Suite",
       "client": "Supreme Committee, Qatar",
-      "summary": "Four connected apps for planning Qatar's national events. I led the Data Collection System — drag-and-drop form builder, multi-step approval workflow and access control — and built the calendar views and task management app, then merged the apps into one monorepo.",
+      "summary": "Four connected apps for planning Qatar's national events. I built frontend features for the Data Collection System — drag-and-drop form builder, multi-step approval workflow and access control — and built the calendar views and task management app, then merged the apps into one monorepo.",
       "tags": [
         "React 19",
         "Redux Toolkit",
