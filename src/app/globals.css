@@ -1863,3 +1863,109 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
     transform: none;
   }
 }
+
+/* ---------- Project cards: the screenshot flips over to "What I built" (FlipMedia) ---------- */
+.media-flip {
+  position: relative;
+  perspective: 1400px;
+}
+.media-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.8s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.media-flip.is-flipped .media-flip-inner {
+  transform: rotateY(180deg);
+}
+.media-flip-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.media-flip-back {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  transform: rotateY(180deg);
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 60%),
+    var(--color-surface);
+}
+[dir="rtl"] .media-flip.is-flipped .media-flip-inner {
+  transform: rotateY(-180deg);
+}
+[dir="rtl"] .media-flip-back {
+  transform: rotateY(-180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-flip-inner,
+  .media-flip.is-flipped .media-flip-inner,
+  [dir="rtl"] .media-flip.is-flipped .media-flip-inner {
+    transform: none;
+    transition: none;
+  }
+  .media-flip-face {
+    backface-visibility: visible;
+    transition: opacity 0.3s ease;
+  }
+  .media-flip-back,
+  [dir="rtl"] .media-flip-back {
+    transform: none;
+    opacity: 0;
+  }
+  .media-flip.is-flipped .media-flip-back {
+    opacity: 1;
+  }
+  .media-flip.is-flipped .media-flip-face:not(.media-flip-back) {
+    opacity: 0;
+  }
+}
+
+/* The back is exactly the screenshot's size, so it trims itself to fit: full on roomy cards, fewer lines on short ones. */
+.mfb {
+  gap: 0.875rem;
+  padding: 3.75rem 1.5rem 1.25rem;
+}
+.mfb-points {
+  display: grid;
+  gap: 0.625rem;
+}
+.mfb-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@container (max-height: 330px) {
+  .mfb-text {
+    -webkit-line-clamp: 1;
+  }
+}
+@container (max-height: 250px) {
+  .mfb {
+    gap: 0.5rem;
+    padding: 3.25rem 1rem 0.75rem;
+  }
+  .mfb-points {
+    gap: 0.375rem;
+    font-size: 0.875rem;
+  }
+  .mfb-icons li {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+@container (max-height: 200px) {
+  .mfb-title,
+  .mfb-icons {
+    display: none;
+  }
+}
+@container (max-height: 150px) {
+  .mfb-points li:nth-child(n + 3) {
+    display: none;
+  }
+}

@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { CareerGlance } from "@/components/CareerGlance";
 import { TechTimeline } from "@/components/TechTimeline";
 import { TechOrbit } from "@/components/TechOrbit";
+import { FlipMedia } from "@/components/FlipMedia";
 import { ClassicHome } from "@/components/designs/ClassicHome";
 import type { Locale } from "@/lib/i18n";
 import { getForm } from "@/lib/forms";
@@ -87,6 +88,21 @@ function Section({
 const DESIGNS: Record<string, (p: { locale: Locale }) => Promise<React.ReactElement>> = {
   classic: ClassicHome,
 };
+
+/**
+ * The first few "What I built" points of a case study, for the back of its card: the bullets of the
+ * first section that has any, cut to the short title before a colon ("Streaming chat: answers…" → "Streaming chat").
+ */
+function builtPoints(details: string, max = 3) {
+  const out: string[] = [];
+  for (const line of details.split("\n")) {
+    const l = line.trim();
+    if (l.startsWith("- ")) out.push(l.slice(2).split(/[:：]\s/)[0].trim());
+    else if (out.length && l.startsWith("## ")) break;
+    if (out.length >= max) break;
+  }
+  return out;
+}
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -267,6 +283,20 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     <LinkedInIcon />
                   </a>
                 )}
+                {phoneDigits && (
+                  <a
+                    href={`https://wa.me/${phoneDigits.replace("+", "")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-track="contact_click"
+                    data-track-method="whatsapp_hero"
+                    title={t.me.whatsapp}
+                    aria-label={t.me.whatsapp}
+                    className="icon-btn"
+                  >
+                    <WhatsAppIcon />
+                  </a>
+                )}
                 {profile.github && (
                   <a
                     href={profile.github}
@@ -435,7 +465,8 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   <a href={`tel:${phoneDigits}`} dir="ltr" data-track="contact_click" data-track-method="phone_about" className="link-underline">
                     {profile.phone}
                   </a>
-                  <a href={`https://wa.me/${phoneDigits.replace("+", "")}`} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="whatsapp_about" className="text-sm text-accent link-underline">
+                  <a href={`https://wa.me/${phoneDigits.replace("+", "")}`} target="_blank" rel="noreferrer" data-track="contact_click" data-track-method="whatsapp_about" className="inline-flex items-center gap-1.5 text-sm text-accent link-underline">
+                    <WhatsAppIcon />
                     {t.me.whatsapp}
                   </a>
                 </dd>
@@ -606,16 +637,47 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   className={`case stack-panel group relative grid gap-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_-12px_40px_-24px_rgb(0_0_0/0.45)] sm:p-7 ${featured ? "" : `md:grid-cols-[1.15fr_1fr] md:items-center md:gap-10 ${flip ? "md:[&>*:first-child]:order-last" : ""}`}`}
                 >
                   {p.images.length > 0 ? (
-                    <div className="case-media relative overflow-hidden rounded-sm ring-1 ring-line">
-                      <ProjectSlider
-                        images={p.images}
-                        title={p.title}
-                        slideLabel={t.slide}
-                        shotLabel={t.screenshot}
-                        frameClass={featured ? "aspect-[1420/650]" : "aspect-[4/3]"}
-                        sizes={featured ? "(min-width: 1024px) 800px, 100vw" : "(min-width: 768px) 420px, 100vw"}
+                    <div className="case-media relative rounded-sm ring-1 ring-line">
+                      <FlipMedia
+                        openLabel={t.flip.open}
+                        closeLabel={t.flip.close}
+                        front={
+                          <div className="relative overflow-hidden rounded-sm">
+                            <ProjectSlider
+                              images={p.images}
+                              title={p.title}
+                              slideLabel={t.slide}
+                              shotLabel={t.screenshot}
+                              frameClass={featured ? "aspect-[1420/650]" : "aspect-[4/3]"}
+                              sizes={featured ? "(min-width: 1024px) 800px, 100vw" : "(min-width: 768px) 420px, 100vw"}
+                            />
+                            <QuickPreview images={p.images} title={p.title} label={t.preview_} labels={t.gal} />
+                          </div>
+                        }
+                        back={
+                          <div className="mfb flex h-full flex-col">
+                            <p className="mfb-title text-xs font-medium uppercase tracking-[0.16em] text-accent">{t.flip.open}</p>
+                            <ul className="mfb-points">
+                              {builtPoints(p.details).map((pt) => (
+                                <li key={pt} className="flex gap-3 leading-snug">
+                                  <span aria-hidden="true" className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                                  <span className="mfb-text">{pt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            {p.tags.length > 0 && (
+                              <ul aria-label={t.stack} dir="ltr" className="mfb-icons mt-auto flex flex-wrap gap-2 rtl:justify-end">
+                                {p.tags.slice(0, 8).map((tag) => (
+                                  <li key={tag} title={tag} className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-bg">
+                                    <TechIcon name={tag} className="h-5 w-5" />
+                                    <span className="sr-only">{tag}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        }
                       />
-                      <QuickPreview images={p.images} title={p.title} label={t.preview_} labels={t.gal} />
                     </div>
                   ) : null}
                   <div className={`case-copy ${featured ? "grid gap-x-10 gap-y-4 md:grid-cols-[1fr_15rem]" : ""}`}>

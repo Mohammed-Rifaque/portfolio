@@ -297,5 +297,9 @@
     "noProjects": "Project details for this role are coming soon.",
     "seeAll": "See full experience",
     "cta": "Want the short version? Grab my resume or say hello."
+  },
+  "flip": {
+    "open": "What I built",
+    "close": "Screenshots"
   }
 }
