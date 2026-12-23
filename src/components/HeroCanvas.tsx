@@ -113,7 +113,7 @@ export function HeroCanvas() {
     };
     const onLeave = () => { pointer.active = 0; };
     const themeObs = new MutationObserver(() => { readColor(); if (!running) draw(0); });
-    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-accent", "style"] });
     if (!reduce) {
       window.addEventListener("pointermove", onMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);

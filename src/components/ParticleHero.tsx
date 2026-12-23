@@ -728,7 +728,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
       setColors();
       if (!running) draw(performance.now());
     });
-    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-accent"] });
     const lost = (e: Event) => {
       e.preventDefault();
       stop();

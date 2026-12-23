@@ -3,6 +3,7 @@ import { SectionNav } from "@/components/SectionNav";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { ResumeViewer } from "@/components/ResumeViewer";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccentPicker } from "@/components/AccentPicker";
 import { getLanguageSettings, type Profile, type Resume } from "@/lib/content";
 import { getPageLinks } from "@/lib/pages";
 import { LOCALES, ui, type Locale } from "@/lib/i18n";
@@ -92,6 +93,7 @@ export async function SiteHeader({
               )}
               label={t.language}
             />
+            <AccentPicker label={t.accent} />
             <ThemeToggle label={t.theme} />
           </div>
         </nav>
