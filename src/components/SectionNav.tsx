@@ -125,16 +125,16 @@ export function SectionNav({ items, menuLabel, closeLabel }: { items: Item[]; me
         <div
           ref={panelRef}
           id="mobile-menu"
-          className="mobile-menu absolute inset-x-0 top-full border-b border-line bg-bg px-4 pb-4 pt-2 shadow-lg md:hidden"
+          className="mobile-menu absolute inset-x-0 top-full rounded-b-2xl border-b border-line bg-bg px-5 pb-6 pt-4 shadow-2xl md:hidden"
         >
-          <ul className="grid gap-1">
+          <ul className="grid gap-1.5">
             {items.map((i) => (
               <li key={i.href}>
                 <Link
                   href={i.href}
                   onClick={() => setOpen(false)}
                   aria-current={isActive(i) ? "location" : undefined}
-                  className="flex min-h-11 items-center justify-between rounded-xl px-3 text-base text-muted transition-colors hover:bg-surface hover:text-text aria-[current]:bg-accent-soft aria-[current]:text-accent"
+                  className="mobile-menu-link flex min-h-12 items-center justify-between rounded-xl px-4 text-base text-muted transition-colors hover:bg-surface hover:text-text aria-[current]:bg-accent-soft aria-[current]:text-accent"
                 >
                   {i.label}
                 </Link>

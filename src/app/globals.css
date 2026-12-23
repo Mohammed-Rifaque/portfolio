@@ -499,6 +499,13 @@ select.field {
 .mobile-menu {
   animation: menu-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Active item: inset pill with an accent bar so it doesn't run edge to edge */
+.mobile-menu-link { position: relative; }
+.mobile-menu-link[aria-current] { padding-inline-start: 1.25rem; }
+.mobile-menu-link[aria-current]::before {
+  content: ""; position: absolute; inset-block: 0.75rem; inset-inline-start: 0.5rem;
+  width: 3px; border-radius: 3px; background: var(--accent);
+}
 @keyframes menu-in {
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }

@@ -134,6 +134,19 @@ function seedContent(): PortfolioContent {
   return {
     ...s,
     profile: { ...s.profile, gtmId: "" },
+    // seed.json can lag behind the CMS model: fill list fields the page expects, so the backup copy never crashes.
+    experiences: (s.experiences ?? []).map((x) => ({
+      ...x,
+      highlights: x.highlights ?? [],
+      technologies: x.technologies ?? [],
+      projectSlugs: x.projectSlugs ?? [],
+      logoUrl: x.logoUrl ?? "",
+      parentCompany: x.parentCompany ?? "",
+      parentLogoUrl: x.parentLogoUrl ?? "",
+      startDate: x.startDate ?? "",
+      endDate: x.endDate ?? "",
+    })),
+    skillGroups: (s.skillGroups ?? []).map((g) => ({ ...g, skills: g.skills ?? [] })),
     projects: s.projects.map((p, i) => ({
       ...p,
       slug: p.slug || `project-${i + 1}`,

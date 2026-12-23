@@ -206,11 +206,19 @@ function markElectrons(n: number, x: Float32Array) {
 }
 
 // No labels are drawn on the globe; the path is the point.
-/** Career path, joined by an arc in this order: Chennai → Thiruvananthapuram → Doha (Qatar projects). */
+/** Career path and where the client projects came from: Chennai, Thiruvananthapuram,
+ *  Doha (Qatar projects) and the United States (Trenser's US clients). */
 const PINS: [number, number][] = [
   [13.08, 80.27],
   [8.52, 76.94],
   [25.29, 51.53],
+  [39.5, -98.35],
+];
+/** Arcs between pins (PINS indexes): Chennai → Trivandrum, Trivandrum → Qatar, Trivandrum → US. */
+const ARCS: [number, number][] = [
+  [0, 1],
+  [1, 2],
+  [1, 3],
 ];
 // Turned so South India and Qatar both sit on the front of the globe.
 const VIEW_LON = 66;
@@ -338,15 +346,15 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
   for (let j = 0; j < special; j++) {
     const i = sphere + j;
     let p: [number, number, number];
-    if (j < perPin * 3) {
+    if (j < perPin * PINS.length) {
       const c = pins[Math.floor(j / perPin)];
       p = [c[0] + (Math.random() - 0.5) * 0.035, c[1] + (Math.random() - 0.5) * 0.035, c[2] - 0.01];
     } else {
       // Arc along the career path, lifted off the surface.
-      const t = Math.random() * 2, seg = Math.floor(t), f = t - seg;
-      const a = PINS[seg], b = PINS[seg + 1];
-      // Longer hops arc higher, so the India → Qatar leg reads as a flight path.
-      const lift = 0.04 + 0.004 * Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const t = Math.random() * ARCS.length, seg = Math.floor(t), f = t - seg;
+      const a = PINS[ARCS[seg][0]], b = PINS[ARCS[seg][1]];
+      // Longer hops arc higher (capped, so the India → US leg stays close to the globe).
+      const lift = Math.min(0.16, 0.04 + 0.004 * Math.hypot(b[0] - a[0], b[1] - a[1]));
       const q = globePoint(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, R * (1 + lift * Math.sin(Math.PI * f)));
       p = q;
     }
@@ -579,7 +587,8 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
         const [x, y, depth] = project(rotYv(globePoint(la, lo, 0.95), 0.25 * Math.sin(t * 0.25)));
         placePos.current[i] = [x, y];
         el.style.pointerEvents = globeW > 0.6 && depth <= 0 ? "auto" : "none";
-        el.style.opacity = String(globeW * (depth > 0 ? 0.35 : 1));
+        // A pin on the far side (the US at rest) hides its name until the globe is spun round.
+        el.style.opacity = String(globeW * (depth > 0.35 ? 0 : depth > 0 ? 0.35 : 1));
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${i === 2 ? "-100%" : "0"}, -50%) translateX(${i === 2 ? "-10px" : "10px"})`;
       });
       const n = nucleusRef.current;
@@ -970,7 +979,7 @@ export default function ParticleHero({ labels }: { labels?: SceneLabels }) {
             }}
             className={`${tagBase} cursor-pointer border-accent/40 bg-surface/80 font-medium text-accent ${pick?.k === "place" && pick.i === i ? "!bg-accent !text-bg !opacity-100 ring-4 ring-accent-soft" : ""}`}
           >
-            {labels?.places?.[i] ?? ["Chennai", "Trivandrum", "Qatar"][i]}
+            {labels?.places?.[i] ?? ["Chennai", "Trivandrum", "Qatar", "United States"][i]}
           </button>
         ))}
       </div>
