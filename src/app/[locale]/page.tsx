@@ -17,6 +17,8 @@ import { AskAssistant } from "@/components/AskAssistant";
 import { HeroScene, SceneExploreButton } from "@/components/HeroScene";
 import { ResumeOpenLink } from "@/components/ResumeViewer";
 import { StackDepth } from "@/components/StackDepth";
+import { LiveClock } from "@/components/LiveClock";
+import { ScrambleText } from "@/components/ScrambleText";
 import { CodeBio } from "@/components/CodeBio";
 import { ProjectSlider } from "@/components/ProjectSlider";
 import { QuickPreview } from "@/components/QuickPreview";
@@ -213,6 +215,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                     <span className="whitespace-nowrap">{profile.location}</span>
                   </>
                 )}
+                <LiveClock />
               </span>
             </p>
             <h1 className="font-display mt-6 text-[clamp(2.75rem,9vw,6.5rem)] font-medium leading-[0.98] tracking-[-0.02em]">
@@ -222,7 +225,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   {i > 0 && " "}
                   <span className="line-mask">
                     <span className="line-in" style={{ "--d": `${80 + i * 90}ms` } as React.CSSProperties}>
-                      {word}
+                      <ScrambleText text={word} />
                     </span>
                   </span>
                 </Fragment>
