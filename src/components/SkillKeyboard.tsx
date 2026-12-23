@@ -5,8 +5,36 @@ import { BRANDS, SPRITE } from "@/components/TechIcon";
 
 type Group = { name: string; icon: string; skills: string[] };
 
-/** Short keycap legend for skills without a brand logo ("Responsive design" → "RESP"). */
+/** Readable keycap legends for skills without a brand logo, matched on the skill's name. */
+const LEGENDS: [RegExp, string][] = [
+  [/headless cms/i, "CMS"],
+  [/azure/i, "AZURE"],
+  [/ci\/cd/i, "CI/CD"],
+  [/webhook/i, "HOOKS"],
+  [/rest api/i, "REST"],
+  [/streaming|sse/i, "SSE"],
+  [/stt|tts/i, "VOICE"],
+  [/avatar/i, "AVATAR"],
+  [/rbac/i, "RBAC"],
+  [/payment/i, "PAY"],
+  [/agile|scrum/i, "AGILE"],
+  [/zustand/i, "ZUSTAND"],
+  [/context api/i, "CONTEXT"],
+  [/responsive/i, "RESP"],
+  [/wcag|accessib/i, "A11Y"],
+  [/arabic|rtl/i, "RTL"],
+  [/apexcharts/i, "APEX"],
+  [/fullcalendar/i, "CAL"],
+  [/\bseo\b/i, "SEO"],
+  [/chatgpt/i, "GPT"],
+  [/kiro/i, "KIRO"],
+  [/auth/i, "AUTH"],
+];
+
+/** Short keycap legend for skills without a brand logo: a readable label, else the first letters. */
 function legend(name: string) {
+  const known = LEGENDS.find(([re]) => re.test(name));
+  if (known) return known[1];
   const words = name.replace(/\(.*?\)/g, "").trim().split(/[\s/-]+/).filter(Boolean);
   if (words.length > 1) return words.slice(0, 3).map((w) => w[0]).join("").toUpperCase();
   return words[0]?.slice(0, 4).toUpperCase() ?? "?";
@@ -63,7 +91,9 @@ export function SkillKeyboard({ groups, now, label }: { groups: Group[]; now: st
                       <use href={`${SPRITE}#${brand.slug}`} />
                     </svg>
                   ) : (
-                    <span aria-hidden="true" className="kb-legend">{legend(name)}</span>
+                    <span aria-hidden="true" className="kb-legend" style={{ "--len": legend(name).length } as React.CSSProperties}>
+                      {legend(name)}
+                    </span>
                   )}
                   <span className="sr-only">{name}</span>
                 </span>

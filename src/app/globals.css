@@ -2332,7 +2332,8 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
 }
 .kb-legend {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: clamp(0.5rem, 1.25vw, 0.68rem);
+  /* Longer labels (ZUSTAND, CONTEXT) shrink to stay inside the key. */
+  font-size: clamp(0.42rem, calc(1.25vw * min(1, 4 / var(--len, 4))), 0.68rem);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
