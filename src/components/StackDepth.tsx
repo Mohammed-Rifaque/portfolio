@@ -46,6 +46,12 @@ export function StackDepth() {
         const next = rects[i + 1];
         const cover = on && next ? Math.min(1, Math.max(0, 1 - (next.top - rects[i].top) / Math.max(rects[i].height, 1))) : 0;
         p.style.setProperty("--cover", cover.toFixed(3));
+        // How far the panel has travelled from the bottom of the screen to where it sticks (0..1):
+        // drives the screenshot's parallax drift.
+        const stick = parseFloat(p.style.getPropertyValue("--stick")) || 0;
+        const vh = window.innerHeight;
+        const enter = on ? Math.min(1, Math.max(0, (vh - rects[i].top) / Math.max(vh - stick, 1))) : 1;
+        p.style.setProperty("--enter", enter.toFixed(3));
       });
     };
     const queue = () => {

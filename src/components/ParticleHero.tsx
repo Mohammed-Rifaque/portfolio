@@ -32,7 +32,9 @@ mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-
 float stage(float m, float r){ return smoothstep(0.0, 1.0, clamp((m - r * 0.3) / 0.7, 0.0, 1.0)); }
 void main(){
   float r = aMeta.x;            // 0..1 random per point
-  float pin = aMeta.y;          // 1 for globe pins and the arc
+  float pin = min(aMeta.y, 1.0); // 1 for globe pins and the arc
+  float arcF = clamp(aMeta.y - 1.001, 0.0, 1.0);  // place along its arc (arc dots only)
+  float isArc = step(1.0005, aMeta.y);
   // uMorph runs 0 → 4: logo → atom → molecule → globe → logo. A small per-point delay makes each
   // shape dissolve into the next instead of sliding as one block.
   float m1 = stage(uMorph, r);
@@ -83,16 +85,19 @@ void main(){
   float face = mix(0.3 + 0.65 * back, 0.05 + 0.9 * back * back, globe);
   float base = mix(0.95, face, max(globe, mol * 0.6)) * mix(0.6 + 0.4 * r, 1.0, edgeOn) * (1.0 - 0.15 * bond);
   float head = elec * atom * (1.0 - fract(aX.y));   // 1 at the electron, fading along its trail
-  vAlpha = mix(base, 1.0, max(word, head)) * (1.0 - 0.55 * uSpread);
+  // A pulse of light runs along each arc, from where I was to where I went next, and repeats.
+  float behind = fract(uTime * 0.32 - arcF);
+  float pulse = isArc * globe * smoothstep(0.16, 0.0, behind);
+  vAlpha = min(1.0, mix(base, 1.0, max(word, head)) + pulse * 0.7) * (1.0 - 0.55 * uSpread);
   vPin = pin * globe;
   vLetter = aLetter * word;
-  vElec = head;
+  vElec = max(head, pulse * 0.85);
   vHet = step(1.5, aX.z) * mol;
   // Zooming spreads the globe's dots apart, so they grow with it: the India/Qatar border a bit more
   // (its dots are packed closely, so it stays a continuous line); the land a little.
   float zoomGrow = mix(1.0, pow(uZoom, mix(0.5, 0.7, edgeDot)), globe);
   // Border dots are all one size and brightness (nothing random), so they read as a fine line.
-  gl_PointSize = uDpr * zoomGrow * (mix(1.9 + r * 1.3 * (1.0 - edgeOn) - edgeOn * 0.3 + globe * step(0.9, pin) * 2.4, 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8) * (3.2 / z);
+  gl_PointSize = uDpr * zoomGrow * (mix(1.9 + r * 1.3 * (1.0 - edgeOn) - edgeOn * 0.3 + globe * step(0.9, pin) * 2.4, 3.6, word) + elec * atom * (1.2 + 5.0 * head * head * head) + step(0.5, aX.z) * mol * 0.8 + pulse * 2.2) * (3.2 / z);
 }`;
 
 const FRAG = `
@@ -346,6 +351,8 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
   for (let j = 0; j < special; j++) {
     const i = sphere + j;
     let p: [number, number, number];
+    // Pins are exactly 1; arc dots carry their place along the arc as 1.001 + f, for the travelling pulse.
+    let tag = 1;
     if (j < perPin * PINS.length) {
       const c = pins[Math.floor(j / perPin)];
       p = [c[0] + (Math.random() - 0.5) * 0.035, c[1] + (Math.random() - 0.5) * 0.035, c[2] - 0.01];
@@ -357,9 +364,10 @@ function globePoints(n: number, meta: Float32Array): Float32Array {
       const lift = Math.min(0.16, 0.04 + 0.004 * Math.hypot(b[0] - a[0], b[1] - a[1]));
       const q = globePoint(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, R * (1 + lift * Math.sin(Math.PI * f)));
       p = q;
+      tag = 1.001 + f * 0.998;
     }
     out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
-    meta[i * 2 + 1] = 1;
+    meta[i * 2 + 1] = tag;
   }
   return out;
 }

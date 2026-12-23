@@ -31,6 +31,7 @@ import { CareerGlance } from "@/components/CareerGlance";
 import { TechTimeline } from "@/components/TechTimeline";
 import { TechOrbit } from "@/components/TechOrbit";
 import { SkillClusters } from "@/components/SkillClusters";
+import { SkillKeyboard } from "@/components/SkillKeyboard";
 import { FlipMedia } from "@/components/FlipMedia";
 import { ClassicHome } from "@/components/designs/ClassicHome";
 import type { Locale } from "@/lib/i18n";
@@ -784,6 +785,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         </Section>
 
         <Section id="skills" n={5} {...t.skills}>
+          <div data-reveal className="kb-stage-wrap">
+            <SkillKeyboard groups={skillGroups} now={now?.technologies ?? []} label={t.toolsLabel} />
+          </div>
           <SkillClusters groups={skillGroups} now={now?.technologies ?? []} labels={t.clusters} />
           <TechTimeline
             title={t.glance.techTitle}

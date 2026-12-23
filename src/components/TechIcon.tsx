@@ -1,5 +1,5 @@
 import {
-  Accessibility, Bot, Calendar, Chat, ChartLineData, Code, DataStructured, Devices, Flash, Http,
+  Accessibility, Bot, UserRole, Wallet, Webhook, Calendar, Chat, ChartLineData, Code, DataStructured, Devices, Flash, Http,
   IbmCloudContinuousDelivery, Locked, Microphone, Repeat, Search, Template, Translate, UserAvatar,
   type CarbonIconType,
 } from "@carbon/icons-react";
@@ -8,7 +8,7 @@ import {
   siGooglegemini, siGoogletagmanager, siHtml5, siI18next, siJavascript, siJest, siJira, siLit, siMui, siNextdotjs,
   siNuxt, siPinia, siPostman, siRadixui, siReact, siReacthookform, siRedis, siRedux, siSass, siShadcnui,
   siSocketdotio, siSonarqubeserver, siTailwindcss, siTestinglibrary, siTypescript, siVuedotjs, siWebcomponentsdotorg,
-  siWebrtc, siZod,
+  siWebrtc, siZod, siNpm, siVercel, siPwa, siJsonwebtokens,
   type SimpleIcon,
 } from "simple-icons";
 
@@ -45,6 +45,10 @@ export const BRANDS: [RegExp, SimpleIcon][] = [
   [/web components/i, siWebcomponentsdotorg],
   [/^lit/i, siLit],
   [/github/i, siGithub],
+  [/npm/i, siNpm],
+  [/vercel/i, siVercel],
+  [/\bpwa\b/i, siPwa],
+  [/jwt/i, siJsonwebtokens],
   [/^git$/i, siGit],
   [/jira/i, siJira],
   [/bitbucket/i, siBitbucket],
@@ -58,8 +62,14 @@ export const BRANDS: [RegExp, SimpleIcon][] = [
   [/copilot/i, siGithubcopilot],
 ];
 
+/** Sprite URL, versioned by the logo count so a deploy that adds logos skips the browser's cached copy. */
+export const SPRITE = `/tech-icons.svg?v=${BRANDS.length}`;
+
 /** No official logo exists for these, so a fitting Carbon icon stands in. */
 const GENERIC: [RegExp, CarbonIconType][] = [
+  [/payment|apple pay|google pay/i, Wallet],
+  [/rbac|role/i, UserRole],
+  [/webhook/i, Webhook],
   [/context api|zustand|state/i, DataStructured],
   [/stream|sse/i, Flash],
   [/stt|tts|voice|speech/i, Microphone],
@@ -108,7 +118,7 @@ export function TechIcon({ name, className = "h-3.5 w-3.5" }: { name: string; cl
       >
         {/* One cached sprite (/tech-icons.svg) instead of the full path on every use: the same logos
             repeat dozens of times on the home page, which had made its HTML ~300 KB heavier. */}
-        <use href={`/tech-icons.svg#${brand.slug}`} />
+        <use href={`${SPRITE}#${brand.slug}`} />
       </svg>
     );
   }
