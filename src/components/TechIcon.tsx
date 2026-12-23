@@ -13,7 +13,7 @@ import {
 } from "simple-icons";
 
 /** Official brand logos, matched by keyword. Order matters: first match wins. */
-const BRANDS: [RegExp, SimpleIcon][] = [
+export const BRANDS: [RegExp, SimpleIcon][] = [
   [/next\.?js|next-intl/i, siNextdotjs],
   [/nuxt/i, siNuxt],
   [/vue/i, siVuedotjs],
@@ -106,7 +106,9 @@ export function TechIcon({ name, className = "h-3.5 w-3.5" }: { name: string; cl
         className={`${className} shrink-0`}
         fill={readable(brand.hex) ? `#${brand.hex}` : "currentColor"}
       >
-        <path d={brand.path} />
+        {/* One cached sprite (/tech-icons.svg) instead of the full path on every use: the same logos
+            repeat dozens of times on the home page, which had made its HTML ~300 KB heavier. */}
+        <use href={`/tech-icons.svg#${brand.slug}`} />
       </svg>
     );
   }

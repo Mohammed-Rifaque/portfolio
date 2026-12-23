@@ -455,9 +455,15 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
             </div>
             <div>
               <dt className="text-xs text-muted">{t.me.email}</dt>
-              <dd className="mt-1 break-all" dir="ltr">
+              <dd className="mt-1 [overflow-wrap:anywhere]" dir="ltr">
                 <a href={`mailto:${profile.email}`} data-track="contact_click" data-track-method="email_about" className="link-underline">
-                  {profile.email}
+                  {/* Wrap after the @ when it doesn't fit, never mid-word ("gmail.co / m"). */}
+                  {profile.email.split("@")[0]}
+                  {profile.email.includes("@") && (
+                    <>
+                      <wbr />@{profile.email.split("@")[1]}
+                    </>
+                  )}
                 </a>
               </dd>
             </div>

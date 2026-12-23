@@ -182,21 +182,28 @@ body {
 }
 
 /* Text links with an underline that draws in on hover. */
+/* Text links: on hover a soft padded pill fills in behind the text and an accent line draws inside it.
+   The padding is cancelled by an equal negative margin, so nothing around the link moves. */
 .link-underline {
-  background: linear-gradient(currentColor, currentColor) no-repeat 0 calc(100% - 0.35em) / 0 1px;
-  transition: background-size 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s;
+  padding: 0.15em 0.55em;
+  margin: -0.15em -0.55em;
+  border-radius: 999px;
+  background: linear-gradient(currentColor, currentColor) no-repeat 0.55em calc(100% - 0.3em) / 0 1px;
+  transition: background-size 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s, color 0.2s;
 }
 [dir="rtl"] .link-underline {
-  background-position: 100% calc(100% - 0.35em);
+  background-position: calc(100% - 0.55em) calc(100% - 0.3em);
 }
 .link-underline:focus-visible {
-  background-size: 100% 1px;
+  background-size: calc(100% - 1.1em) 1px;
+  background-color: var(--accent-soft);
   color: var(--accent);
 }
 /* Hover effects only for real hover devices: on touch screens a tap would leave them stuck on. */
 @media (hover: hover) {
   .link-underline:hover {
-    background-size: 100% 1px;
+    background-size: calc(100% - 1.1em) 1px;
+    background-color: var(--accent-soft);
     color: var(--accent);
   }
 }
