@@ -2200,3 +2200,38 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
 }
 /* Tracking and capitals suit Latin only; Arabic, Urdu and Indic scripts must stay joined. */
 :root:not([lang="en"]) :is(.sc-legend, .sc-caption, .sc-plate-label) { letter-spacing: 0; text-transform: none; font-family: var(--ff-body); }
+
+/* Contact form: short dropdowns shown as chips (ContactForm). */
+.form-chip {
+  cursor: pointer;
+}
+.form-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--muted);
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+}
+.form-chip:hover span {
+  color: var(--text);
+  border-color: color-mix(in oklab, var(--accent) 50%, var(--line));
+}
+.form-chip input:checked + span {
+  color: var(--bg);
+  font-weight: 500;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.form-chip input:checked + span::before {
+  content: "✓";
+  margin-inline-end: 0.4rem;
+}
+.form-chip input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+

@@ -244,7 +244,33 @@ export function ContactForm({
               key={f.key}
               className={f.width === "half" ? "" : "sm:col-span-2"}
             >
-              {f.type === "checkbox" ? (
+              {f.type === "select" && f.options.length > 0 && f.options.length <= 6 ? (
+                // A short dropdown reads better as a row of chips (one tap, every choice visible).
+                <fieldset
+                  aria-invalid={err ? true : undefined}
+                  aria-describedby={err ? `${id}-error` : undefined}
+                >
+                  <legend className="mb-2 block text-sm font-medium text-muted">{label}</legend>
+                  <div role="radiogroup" className="flex flex-wrap gap-2">
+                    {f.options.map((o, k) => (
+                      <label key={o} className="form-chip">
+                        <input
+                          type="radio"
+                          id={k === 0 ? id : undefined}
+                          name={f.key}
+                          value={o}
+                          required={f.required}
+                          checked={values[f.key] === o}
+                          onFocus={begin}
+                          onChange={() => update(f, o)}
+                          className="sr-only"
+                        />
+                        <span>{o}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : f.type === "checkbox" ? (
                 <label
                   htmlFor={id}
                   className="flex cursor-pointer items-start gap-3 text-sm"
