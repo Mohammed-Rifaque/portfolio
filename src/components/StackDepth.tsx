@@ -9,7 +9,7 @@ import { useEffect } from "react";
  */
 export function StackDepth() {
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)");
+    const mq = window.matchMedia("(prefers-reduced-motion: no-preference)");
     const panels = [...document.querySelectorAll<HTMLElement>(".stack-panel")];
     // Reveal each panel once it's in view (screenshot opens up, copy and tags follow).
     const io = new IntersectionObserver(
@@ -25,6 +25,19 @@ export function StackDepth() {
     panels.forEach((p) => io.observe(p));
     if (panels.length < 2) return () => io.disconnect();
     let raf = 0;
+    // Where each panel sticks: under the sticky header, a small step lower per panel (smaller on phones).
+    // A panel taller than the room left sticks at a negative offset, i.e. once its bottom edge is in view.
+    const place = () => {
+      const vh = window.innerHeight;
+      const header = (document.querySelector("header")?.getBoundingClientRect().height ?? 64) + 16;
+      const step = window.innerWidth < 768 ? 8 : 20;
+      panels.forEach((p, i) => {
+        const base = header + i * step;
+        const room = vh - base - 16;
+        const top = p.offsetHeight > room ? vh - p.offsetHeight - 16 : base;
+        p.style.setProperty("--stick", `${Math.round(top)}px`);
+      });
+    };
     const update = () => {
       raf = 0;
       const on = mq.matches;
@@ -38,15 +51,24 @@ export function StackDepth() {
     const queue = () => {
       if (!raf) raf = requestAnimationFrame(update);
     };
+    const onResize = () => {
+      place();
+      queue();
+    };
+    place();
     update();
+    // Panel heights change as images load and fonts swap, so re-measure on size changes too.
+    const ro = new ResizeObserver(onResize);
+    panels.forEach((p) => ro.observe(p));
     window.addEventListener("scroll", queue, { passive: true });
-    window.addEventListener("resize", queue);
+    window.addEventListener("resize", onResize);
     mq.addEventListener("change", queue);
     return () => {
       io.disconnect();
+      ro.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", queue);
-      window.removeEventListener("resize", queue);
+      window.removeEventListener("resize", onResize);
       mq.removeEventListener("change", queue);
     };
   }, []);

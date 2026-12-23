@@ -101,7 +101,7 @@ export function SectionNav({ items, menuLabel, closeLabel }: { items: Item[]; me
             <Link
               href={i.href}
               aria-current={isActive(i) ? "location" : undefined}
-              className="nav-link rounded-full px-3 py-2 text-sm text-muted transition-colors hover:text-text aria-[current]:text-text"
+              className="nav-link relative rounded-full px-3.5 py-2 text-sm text-muted transition-colors hover:text-text aria-[current]:text-accent"
             >
               {i.label}
             </Link>

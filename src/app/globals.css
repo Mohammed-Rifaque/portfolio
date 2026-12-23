@@ -321,14 +321,20 @@ body {
 .nav-link:hover::after {
   transform: scaleX(1);
 }
-/* The active section's underline is one shared bar that slides between links (SectionNav). */
+/* The active section sits in one shared padded pill that slides between links (SectionNav),
+   with a short accent line along its bottom: the same idea as the mobile menu's active item. */
 .nav-bar {
   position: absolute;
   left: 0;
-  bottom: 0.2rem;
-  height: 1.5px;
+  top: 50%;
+  height: 2.25rem;
+  margin-top: -1.125rem;
+  border-radius: 999px;
   pointer-events: none;
-  background: linear-gradient(var(--accent), var(--accent)) no-repeat center / calc(100% - 1.5rem) 100%;
+  background:
+    linear-gradient(var(--accent), var(--accent)) no-repeat center bottom 0.3rem / calc(100% - 2rem) 1.5px,
+    color-mix(in oklab, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 28%, transparent);
   transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), width 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
 }
 .nav-link[aria-current]:hover::after {
@@ -972,13 +978,12 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
   .scene-focus, .scene-text { animation: none; }
 }
 
-/* Stacking project panels (desktop, tall enough screens): sticky, each a step lower than the last.
-   Panels rise and settle in as they arrive (scroll-driven where supported). */
-@media (min-width: 768px) and (min-height: 760px) {
-  .stack-panel {
-    position: sticky;
-    top: calc(5.5rem + var(--i, 0) * 1.25rem);
-  }
+/* Stacking project panels, on every screen size: sticky, each a step lower than the last.
+   StackDepth sets --stick per panel: under the header for panels that fit, or a negative offset
+   for panels taller than the screen, so they stick only once their bottom is in view (nothing cut off). */
+.stack-panel {
+  position: sticky;
+  top: var(--stick, calc(5.5rem + var(--i, 0) * 1.25rem));
 }
 /* Panels rise in once when they arrive (StackDepth adds .is-in). Not scroll-linked: a sticky panel
    stops moving, which froze a scroll-driven version half faded. */
