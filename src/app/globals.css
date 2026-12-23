@@ -2235,3 +2235,16 @@ html.chat-lock .grecaptcha-badge, :root[data-scene-focus] .grecaptcha-badge { vi
   outline-offset: 2px;
 }
 
+
+/* Hover feedback, site-wide: most buttons, pills and contact cards only turned their outline and text
+   gold on hover, which was too faint to read as a hover. Give every one of them a soft accent fill too,
+   and a firmer fill while pressed. */
+.hover\:border-accent {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+}
+.hover\:border-accent:hover {
+  background-color: var(--accent-soft);
+}
+.hover\:border-accent:active {
+  background-color: color-mix(in oklab, var(--accent) 26%, var(--bg));
+}
