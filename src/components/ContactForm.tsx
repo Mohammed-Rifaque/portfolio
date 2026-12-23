@@ -265,7 +265,7 @@ export function ContactForm({
                           onChange={() => update(f, o)}
                           className="sr-only"
                         />
-                        <span>{o}</span>
+                        <span>{f.optionLabels[k] || o}</span>
                       </label>
                     ))}
                   </div>
@@ -310,9 +310,9 @@ export function ContactForm({
                       className={box}
                     >
                       <option value="">{f.placeholder || t.choose}</option>
-                      {f.options.map((o) => (
+                      {f.options.map((o, k) => (
                         <option key={o} value={o}>
-                          {o}
+                          {f.optionLabels[k] || o}
                         </option>
                       ))}
                     </select>

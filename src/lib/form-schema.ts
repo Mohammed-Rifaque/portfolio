@@ -12,6 +12,8 @@ export type FormField = {
   required: boolean;
   placeholder: string;
   options: string[];
+  /** What each option shows (translated); the submitted value is always the matching `options` entry. */
+  optionLabels: string[];
   minLength: number;
   maxLength: number;
   width: "half" | "full";
@@ -101,6 +103,7 @@ export function builtInForm(t: {
         required: true,
         placeholder: "",
         options: [],
+        optionLabels: [],
         minLength: 2,
         maxLength: 100,
         width: "half",
@@ -112,6 +115,7 @@ export function builtInForm(t: {
         required: true,
         placeholder: "",
         options: [],
+        optionLabels: [],
         minLength: 0,
         maxLength: 254,
         width: "half",
@@ -123,6 +127,7 @@ export function builtInForm(t: {
         required: true,
         placeholder: t.placeholder,
         options: [],
+        optionLabels: [],
         minLength: 10,
         maxLength: 4000,
         width: "full",

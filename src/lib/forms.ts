@@ -33,6 +33,7 @@ function toField(e: Entry<EntrySkeletonType>): FormField | null {
       .split("\n")
       .map((o) => o.trim())
       .filter(Boolean),
+    optionLabels: [],
     minLength: int(x.minLength),
     maxLength: int(x.maxLength),
     width: x.width === "half" ? "half" : "full",
@@ -69,7 +70,8 @@ export const getForm = cache(
       if (!x) return formId === "contact" ? fallback : { ...fallback, formId };
       const fields = (Array.isArray(x.fields) ? x.fields : [])
         .map(toField)
-        .filter((f): f is FormField => f !== null);
+        .filter((f): f is FormField => f !== null)
+        .map((f) => ({ ...f, optionLabels: f.options }));
       // Duplicate keys would overwrite each other's answers: keep the first.
       const seen = new Set<string>();
       const unique = fields.filter((f) =>
@@ -82,24 +84,39 @@ export const getForm = cache(
         successMessage: str(x.successMessage) || fallback.successMessage,
         fields: unique.length ? unique : fallback.fields,
       };
+      // The site's own form strings (messages/*.json) are the default translation for CMS text that
+      // matches English: the built-in form, and the contact topic and its chips.
+      const builtIn: Record<string, string> = {};
+      if (locale !== "en") {
+        for (const [k, en] of Object.entries(ui.en.form)) {
+          const local = (ui[locale].form as Record<string, unknown>)[k];
+          if (typeof en === "string" && typeof local === "string" && local.trim()) builtIn[en] = local;
+        }
+      }
+      // Arabic comes from the CMS's own Arabic text, but a field with no Arabic yet falls back to English.
+      if (locale === "ar") {
+        const b = (s: string) => builtIn[s] || s;
+        def = {
+          ...def,
+          fields: def.fields.map((f) => ({
+            ...f,
+            label: b(f.label),
+            placeholder: b(f.placeholder),
+            optionLabels: f.options.map(b),
+          })),
+        };
+      }
       if (isMachineTranslated(locale)) {
         const { overrides } = await getLanguageSettings();
         const strings = [
           def.title,
           def.submitLabel,
           def.successMessage,
-          ...def.fields.flatMap((f) => [f.label, f.placeholder]),
+          ...def.fields.flatMap((f) => [f.label, f.placeholder, ...f.options]),
         ];
-        // The site's own form strings (messages/*.json) are the default translation for CMS text that
-        // matches the English built-in form, so the contact form never waits on machine translation.
-        const builtIn: Record<string, string> = {};
-        for (const [k, en] of Object.entries(ui.en.form)) {
-          const local = (ui[locale].form as Record<string, unknown>)[k];
-          if (typeof en === "string" && typeof local === "string" && local.trim()) builtIn[en] = local;
-        }
         const map = await translateStrings(strings, locale, { ...builtIn, ...overrides[locale] });
         const t = (s: string) => (s && map.get(s)) || s;
-        // Dropdown options are kept as-is so submitted values always match the definition.
+        // Option values stay as-is so submitted values always match the definition; only the labels shown change.
         def = {
           ...def,
           title: t(def.title),
@@ -109,6 +126,7 @@ export const getForm = cache(
             ...f,
             label: t(f.label),
             placeholder: t(f.placeholder),
+            optionLabels: f.options.map(t),
           })),
         };
       }
