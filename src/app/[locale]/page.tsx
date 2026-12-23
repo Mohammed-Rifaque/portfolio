@@ -18,7 +18,6 @@ import { HeroScene, SceneExploreButton } from "@/components/HeroScene";
 import { ResumeOpenLink } from "@/components/ResumeViewer";
 import { StackDepth } from "@/components/StackDepth";
 import { LiveClock } from "@/components/LiveClock";
-import { ScrambleText } from "@/components/ScrambleText";
 import { CodeBio } from "@/components/CodeBio";
 import { ProjectSlider } from "@/components/ProjectSlider";
 import { QuickPreview } from "@/components/QuickPreview";
@@ -225,7 +224,7 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
                   {i > 0 && " "}
                   <span className="line-mask">
                     <span className="line-in" style={{ "--d": `${80 + i * 90}ms` } as React.CSSProperties}>
-                      <ScrambleText text={word} />
+                      {word}
                     </span>
                   </span>
                 </Fragment>
