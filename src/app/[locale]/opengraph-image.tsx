@@ -32,7 +32,7 @@ export default async function Image() {
         <div style={{ display: "flex", flexDirection: "column", flex: 1, justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", fontSize: 34, fontWeight: 700, letterSpacing: -1 }}>
             <span style={{ color: ACCENT }}>C</span><span>MR</span>
-            <span style={{ marginLeft: 18, fontSize: 26, color: MUTED, fontWeight: 400 }}>mohammed-rifaque.vercel.app</span>
+            <span style={{ marginLeft: 18, fontSize: 26, color: MUTED, fontWeight: 400 }}>rifaque.com</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2 }}>{profile.name || "Mohammed Rifaque"}</div>

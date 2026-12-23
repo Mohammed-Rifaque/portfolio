@@ -9,6 +9,6 @@
   "side_panel": { "default_path": "sidepanel.html" },
   "background": { "service_worker": "background.js" },
   "permissions": ["sidePanel", "contextMenus", "activeTab", "scripting", "storage"],
-  "host_permissions": ["https://mohammed-rifaque.vercel.app/*"],
+  "host_permissions": ["https://rifaque.com/*", "https://mohammed-rifaque.vercel.app/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"]
 }

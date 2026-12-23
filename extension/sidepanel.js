@@ -1,4 +1,4 @@
-const APP = "https://mohammed-rifaque.vercel.app";
+const APP = "https://rifaque.com";
 const frame = document.getElementById("app");
 const note = document.getElementById("note");
 let ready = false;
